@@ -20,7 +20,6 @@ buildConfig {
 		"VERSION_NAME",
 		providers.gradleProperty("appVersion").orElse(libs.versions.version.name),
 	)
-	buildConfigField("APP_STORE_ID", providers.gradleProperty("APP_STORE_ID").orElse("").get())
 	buildConfigField("GIT_SHA", getCommitSha())
 }
 
@@ -70,8 +69,8 @@ kotlin {
 	// See: https://kotlinlang.org/docs/multiplatform-hierarchy.html
 	sourceSets {
 		// Share Java IO/FileChannel; Android Os and desktop NIO primitives stay platform-specific.
-		jvmMain { kotlin.srcDir("src/jvmAndroidMain/kotlin") }
-		androidMain { kotlin.srcDir("src/jvmAndroidMain/kotlin") }
+//		jvmMain { kotlin.srcDir("src/jvmAndroidMain/kotlin") }
+//		androidMain { kotlin.srcDir("src/jvmAndroidMain/kotlin") }
 		commonMain.dependencies {
 			// The shared playback route reports PlaybackPosition from :player.
 			api(project(":player"))
@@ -109,12 +108,16 @@ kotlin {
 			
 			implementation(libs.compose.uiToolingPreview)
 			
-			implementation("io.github.deference3:koasty:0.0.1")
+			implementation(libs.koasty)
 			
-			implementation("com.mikepenz:multiplatform-markdown-renderer:0.45.0")
-			implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.45.0")
-			implementation("com.mikepenz:multiplatform-markdown-renderer-code:0.45.0")
-			implementation("com.mikepenz:multiplatform-markdown-renderer-coil3:0.45.0")
+			implementation(libs.multiplatform.markdown.renderer)
+			implementation(libs.multiplatform.markdown.renderer.m3)
+			implementation(libs.multiplatform.markdown.renderer.code)
+			implementation(libs.multiplatform.markdown.renderer.coil3)
+		}
+
+		val jvmAndroidMain = create("jvmAndroidMain") {
+			dependsOn(commonMain.get())
 		}
 		
 		commonTest {
@@ -125,17 +128,21 @@ kotlin {
 			}
 		}
 		
-		jvmMain.dependencies {
-			implementation(libs.jmdns)
-			implementation(libs.ktor.client.okhttp)
-			implementation(libs.nucleus.updater)
+		named("jvmMain"){
+			dependsOn(jvmAndroidMain)
+			dependencies {
+				implementation(libs.jmdns)
+				implementation(libs.ktor.client.okhttp)
+				implementation(libs.nucleus.updater)
+			}
 		}
 
 		jvmTest.dependencies {
 			implementation(libs.kotlin.testJunit)
 		}
 		
-		androidMain {
+		named("androidMain") {
+			dependsOn(jvmAndroidMain)
 			dependencies {
 				implementation(libs.androidx.work)
 				implementation(libs.androidx.activity.compose)
