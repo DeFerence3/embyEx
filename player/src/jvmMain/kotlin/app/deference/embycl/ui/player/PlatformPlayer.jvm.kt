@@ -19,6 +19,11 @@ internal actual fun createEmbeddedPlayer(
 ): EmbeddedPlayer = try {
     // Native errors may include authenticated URLs. UI shows sanitized errors instead.
     MPVHandle.setLogHandler(handler = { })
+    // Load the native runtime before MediaMP's player constructor attaches child jobs and a
+    // close hook to the caller's job. A constructor that fails after that point leaves the
+    // hook behind, and it throws when the caller is later cancelled (retry or back).
+    // Repeated calls return early once loaded; after a failure they retry without re-extracting.
+    MPVHandle.useDefaultRuntimeLibraryDirectory()
     JvmEmbeddedPlayer(
         engine = MpvPlayer(
             coroutineContext = coroutineContext,

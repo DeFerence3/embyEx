@@ -1,5 +1,6 @@
 package app.deference.embycl.ui.player.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -7,11 +8,11 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,9 +61,13 @@ internal fun PlayerVolume(
         activeTrackColor = if (muted) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
         inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
     )
+    val volumeState = rememberSliderState(volume.coerceIn(minimumValue = 0f, maximumValue = 1f),)
     Slider(
-        value = volume.coerceIn(minimumValue = 0f, maximumValue = 1f),
-        onValueChange = { target -> dispatchAction { level.setVolume(volume = target) } },
+        state = volumeState,
+        onValueChange = { target ->
+            dispatchAction { level.setVolume(volume = target) }
+            volumeState.value = target
+        },
         interactionSource = interaction,
         colors = colors,
         thumb = {

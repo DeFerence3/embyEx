@@ -55,7 +55,9 @@ android {
 	}
 	namespace = "app.deference.embcl"
 	compileSdk {
-		version = release(libs.versions.android.compileSdk.get().toInt())
+		version = release(libs.versions.android.compileSdk.get().toInt()){
+			minorApiLevel = 1
+		}
 	}
 	
 	signingConfigs {

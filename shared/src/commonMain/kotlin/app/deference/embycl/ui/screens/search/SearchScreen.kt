@@ -3,7 +3,6 @@ package app.deference.embycl.ui.screens.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.GridTrackSize
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.DESKTOP
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.MOBILE_LANDSCAPE
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.MOBILE_PORTRAIT
@@ -157,8 +156,6 @@ fun SearchContent(
 	}
 }
 
-
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun SearchResultItem(
 	type: String,

@@ -3,6 +3,9 @@ agp = "9.5.1"
 android-compileSdk = "37"
 android-minSdk = "24"
 android-targetSdk = "37"
+koasty = "0.1.1"
+mardown-renderer = "0.46.0"
+robolectric = "4.18.1"
 version-name="1.0.0"
 # Increase this for every Android release; in-app updates compare version codes.
 version-code="18"
@@ -12,36 +15,35 @@ androidx-core = "1.19.1"
 androidx-espresso = "3.7.0"
 androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 junit = "4.13.2"
 kotlin = "2.4.20"
 room = "2.8.5"
 sqlite = "2.7.1"
 work = "2.12.0"
 kotlinx-coroutines = "1.11.0"
-material3 = "1.12.0-alpha03"
+material3 = "1.13.0"
 
 koin-bom = "4.2.2"
-koin-plugin = "1.2.1"
+koin-plugin = "1.2.3"
 koin = "4.2.2"
-
-ktor = "3.6.0"
+ktor = "3.6.2"
 
 coil = "3.6.3"
 
 androidx-nav3 = "1.2.0"
 
-nucleus = "3.0.0-dev-202611061347"
+nucleus = "3.0.0"
 
 material = "1.14.0"
 mediamp = "0.5.3"
 dbus-java = "5.2.2"
 mpv-android = "1.0.0"
-kotlinStdlib = "2.4.20"
 runner = "1.7.0"
 core = "1.7.0"
 
 [libraries]
+koasty = { module = "io.github.deference3:koasty", version.ref = "koasty" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 mediamp-api = { module = "org.openani.mediamp:mediamp-api", version.ref = "mediamp" }
 dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
@@ -54,6 +56,13 @@ mediamp-mpv-runtime-macos-x64 = { module = "org.openani.mediamp:mediamp-mpv-runt
 mediamp-mpv-runtime-macos-arm64 = { module = "org.openani.mediamp:mediamp-mpv-runtime-macos-arm64", version.ref = "mediamp" }
 mediamp-mpv-runtime-linux-x64 = { module = "org.openani.mediamp:mediamp-mpv-runtime-linux-x64", version.ref = "mediamp" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+
+markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "mardown-renderer" }
+markdown-renderer-code = { module = "com.mikepenz:multiplatform-markdown-renderer-code", version.ref = "mardown-renderer" }
+markdown-renderer-coil3 = { module = "com.mikepenz:multiplatform-markdown-renderer-coil3", version.ref = "mardown-renderer" }
+markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "mardown-renderer" }
+
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
@@ -103,23 +112,20 @@ lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:l
 
 compose-icons = { module = "org.jetbrains.compose.material:material-icons-extended", version = "1.7.3" }
 
-androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version = "1.2.1" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version = "1.3.0" }
 
-jmdns = { module = "org.jmdns:jmdns", version = "3.6.3" }
+jmdns = { module = "org.jmdns:jmdns", version = "3.6.5" }
 
-material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version = "1.2.0" }
-material3-adaptive-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version = "1.9.0" }
+material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version = "1.3.0" }
+material3-adaptive-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version = "1.13.0" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 
 nucleus-application = { module = "dev.nucleusframework:nucleus.nucleus-application", version.ref = "nucleus" }
-nucleus-darkmode-detector = { module = "dev.nucleusframework:nucleus.darkmode-detector", version.ref = "nucleus" }
 nucleus-updater = { module = "dev.nucleusframework:nucleus.updater-runtime", version.ref = "nucleus" }
-nucleus-decorated-window-tao = { module = "dev.nucleusframework:nucleus.decorated-window-tao", version.ref = "nucleus" }
-nucleus-graalvm = { module = "dev.nucleusframework:nucleus.graalvm-runtime", version.ref = "nucleus" }
-nucleus-decorated-window-material3 = { module = "dev.nucleusframework:nucleus.decorated-window-material3", version.ref = "nucleus" }
-kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib", version.ref = "kotlinStdlib" }
+kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib", version.ref = "kotlin" }
 androidx-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
 androidx-core = { group = "androidx.test", name = "core", version.ref = "core" }
+
 [plugins]
 room = { id = "androidx.room", version.ref = "room" }
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -128,7 +134,7 @@ compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMu
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version = "2.3.9" }
+ksp = { id = "com.google.devtools.ksp", version = "2.3.12" }
 koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-plugin" }
 kotlinx-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 gmazzo-buildconfig = { id = "com.github.gmazzo.buildconfig", version = "6.1.2"}
@@ -149,4 +155,10 @@ koin = [
     "koin-compose",
     "koin-annotations",
     "koin-compose-viewmodel"
+]
+markdown = [
+    "markdown-renderer",
+    "markdown-renderer-code",
+    "markdown-renderer-coil3",
+    "markdown-renderer-m3"
 ]

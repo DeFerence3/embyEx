@@ -17,7 +17,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,8 +107,19 @@ internal fun PlayerTimeline(
             modifier = Modifier.widthIn(min = 52.dp),
         )
         Box(modifier = Modifier.weight(weight = 1f)) {
-            Slider(
+            val sliderState = rememberSliderState(
                 value = fraction,
+                trackRange = 0f..1f,
+            )
+            LaunchedEffect(position, duration, seeking) {
+                if (seeking == null && duration > 0L) {
+                    sliderState.value = fraction
+                }else if (seeking != null){
+                    seeking?.let { sliderState.value = it }
+                }
+            }
+            Slider(
+                state = sliderState,
                 onValueChange = {
                     seeking = it
                     onSeeking(true)

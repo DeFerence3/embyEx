@@ -13,8 +13,10 @@ kotlin {
 	// See: https://kotlinlang.org/docs/multiplatform-discover-project.html#targets
 	android {
 		namespace = "app.deference.coreui"
-		compileSdk {
-			version = release(37)
+		compileSdk{
+			version = release(libs.versions.android.compileSdk.get().toInt()) {
+				minorApiLevel = 1
+			}
 		}
 		minSdk = 24
 		

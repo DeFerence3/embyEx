@@ -16,11 +16,7 @@ buildConfig {
 	packageName("app.deference.embycl")
 	useKotlinOutput { internalVisibility = false }
 	buildConfigField("APP_NAME", rootProject.name)
-	buildConfigField(
-		"VERSION_NAME",
-		providers.gradleProperty("appVersion").orElse(libs.versions.version.name),
-	)
-	buildConfigField("APP_STORE_ID", providers.gradleProperty("APP_STORE_ID").orElse("").get())
+	buildConfigField("VERSION_NAME", providers.gradleProperty("appVersion").orElse(libs.versions.version.name),)
 	buildConfigField("GIT_SHA", getCommitSha())
 }
 
@@ -34,7 +30,11 @@ kotlin {
 	
 	android {
 		namespace = "app.deference.embycl.shared"
-		compileSdk = libs.versions.android.compileSdk.get().toInt()
+		compileSdk{
+			version = release(libs.versions.android.compileSdk.get().toInt()) {
+				minorApiLevel = 1
+			}
+		}
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		
 		androidResources {
@@ -109,12 +109,9 @@ kotlin {
 			
 			implementation(libs.compose.uiToolingPreview)
 			
-			implementation("io.github.deference3:koasty:0.0.1")
+			implementation(libs.koasty)
 			
-			implementation("com.mikepenz:multiplatform-markdown-renderer:0.45.0")
-			implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.45.0")
-			implementation("com.mikepenz:multiplatform-markdown-renderer-code:0.45.0")
-			implementation("com.mikepenz:multiplatform-markdown-renderer-coil3:0.45.0")
+			implementation(libs.bundles.markdown)
 		}
 		
 		commonTest {
@@ -145,7 +142,7 @@ kotlin {
 
 		getByName("androidHostTest").dependencies {
 			implementation(libs.kotlin.testJunit)
-			implementation("org.robolectric:robolectric:4.17")
+			implementation(libs.robolectric)
 			implementation("androidx.work:work-testing:${libs.versions.work.get()}")
 		}
 		
