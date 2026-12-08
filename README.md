@@ -29,7 +29,7 @@
 > #### *This is a vibe coded project!!*
 >
 > I tried my best to inspect and verify the code my self, but there can be slop included.
-> De-sloping is going on, even though caution referencing the repository
+> De-sloping is going on. Even though, caution referencing the repository
 >
 
 ## ✨ Highlights
