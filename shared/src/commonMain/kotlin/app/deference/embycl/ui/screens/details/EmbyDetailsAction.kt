@@ -1,6 +1,7 @@
 package app.deference.embycl.ui.screens.details
 
 import app.deference.embycl.domain.model.download.DownloadKey
+import app.deference.embycl.ui.screens.details.model.PersonUi
 
 sealed interface EmbyDetailsAction {
 	data object Retry : EmbyDetailsAction
@@ -17,4 +18,6 @@ sealed interface EmbyDetailsAction {
 	data class SelectAudio(val index: Int) : EmbyDetailsAction
 	data class SelectSubtitle(val index: Int?) : EmbyDetailsAction
 	data object DismissNotice : EmbyDetailsAction
+	data class ShowPerson(val person: PersonUi) : EmbyDetailsAction
+	data object DismissPerson : EmbyDetailsAction
 }

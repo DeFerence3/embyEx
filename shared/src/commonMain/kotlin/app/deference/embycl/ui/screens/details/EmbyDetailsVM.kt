@@ -73,6 +73,8 @@ class EmbyDetailsVM(
 			is EmbyDetailsAction.SelectAudio -> _state.update { it.copy(selectedAudioIndex = action.index) }
 			is EmbyDetailsAction.SelectSubtitle -> _state.update { it.copy(selectedSubtitleIndex = action.index) }
 			EmbyDetailsAction.DismissNotice -> _state.update { it.copy(notice = null) }
+			is EmbyDetailsAction.ShowPerson -> _state.update { it.copy(selectedPerson = action.person) }
+			EmbyDetailsAction.DismissPerson -> _state.update { it.copy(selectedPerson = null) }
 		}
 	}
 

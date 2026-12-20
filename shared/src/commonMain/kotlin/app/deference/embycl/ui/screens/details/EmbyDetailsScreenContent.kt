@@ -55,6 +55,7 @@ import app.deference.embycl.ui.screens.details.components.DetailsMediaInfo
 import app.deference.embycl.ui.screens.details.components.DetailsOfflineBanner
 import app.deference.embycl.ui.screens.details.components.DetailsOverview
 import app.deference.embycl.ui.screens.details.components.DetailsPeopleRail
+import app.deference.embycl.ui.screens.details.components.ViewCrewDialog
 import app.deference.embycl.ui.screens.details.components.DetailsPlayBlock
 import app.deference.embycl.ui.screens.details.components.DetailsSeasonRail
 import app.deference.embycl.ui.screens.details.components.DetailsTopBar
@@ -148,6 +149,12 @@ internal fun EmbyDetailsScreenContent(
             onConfirm = onConfirmDownload,
             onDismiss = { onAction(EmbyDetailsAction.DismissDownload) },
             isSubmitting = choice.submitting,
+        )
+    }
+    state.selectedPerson?.let { person ->
+        ViewCrewDialog(
+            person = person,
+            onDismiss = { onAction(EmbyDetailsAction.DismissPerson) },
         )
     }
 }
@@ -404,6 +411,7 @@ private fun Rails(
             people = details.people,
             horizontalPadding = horizontalPadding,
             showScrollButtons = showScrollButtons,
+            onPersonClick = { person -> onAction(EmbyDetailsAction.ShowPerson(person = person)) },
         )
     }
 }

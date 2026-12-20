@@ -5,12 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.retain.retain
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.deference.embycl.core.session.Session
 import app.deference.embycl.data.repository.download.OfflineReconnection
 import app.deference.embycl.ui.EmbyExNav
+import app.deference.embycl.ui.core.LocalHazeState
 import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.adaptive.ProvideDeviceConfiguration
 import app.deference.embycl.ui.core.nav.Navigator
@@ -22,6 +24,7 @@ import app.deference.embycl.ui.screens.shell.EmbyShellScreen
 import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import com.deference.koasty.KoastyHostConfig
 import com.deference.koasty.KoastyProvider
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.koin.compose.koinInject
@@ -55,7 +58,13 @@ private fun EmbyExAppContent(isLoggedIn: Boolean) {
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         horizontalSwipeEnabled = false
     )
-	KoastyProvider(koastManager, config = koastyHostConfig){
+    val hazeState = LocalHazeState.current
+	KoastyProvider(
+        koastManager = koastManager,
+        config = koastyHostConfig,
+        modifier = Modifier
+            .hazeSource(state = hazeState)
+    ){
 		AppUpdateHost()
         PlayerInlayHost {
             EmbyExNav(navigator)

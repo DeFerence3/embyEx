@@ -1,6 +1,6 @@
 package app.deference.embycl.ui.screens.details.components
 
-import app.deference.embycl.ui.core.components.ShelfHeader
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.deference.embycl.ui.core.components.ShelfHeader
 import app.deference.embycl.ui.screens.details.model.PersonKind
 import app.deference.embycl.ui.screens.details.model.PersonUi
 import coil3.compose.AsyncImage
@@ -39,6 +40,7 @@ internal fun DetailsPeopleRail(
     people: List<PersonUi>,
     horizontalPadding: Dp,
     showScrollButtons: Boolean,
+    onPersonClick: (PersonUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (people.isEmpty()) return
@@ -65,6 +67,7 @@ internal fun DetailsPeopleRail(
                 PersonTile(
                     person = person,
                     index = index,
+                    onClick = { onPersonClick(person) },
                 )
             }
         }
@@ -72,22 +75,25 @@ internal fun DetailsPeopleRail(
 }
 
 @Composable
-private fun PersonTile(
+internal fun PersonTile(
     person: PersonUi,
     index: Int,
+    modifier: Modifier = Modifier,
+    width: Dp = 104.dp,
+    onClick: (() -> Unit)? = null,
 ) {
     val role = when (person.kind) {
         PersonKind.Cast -> person.role
         PersonKind.Director -> stringResource(resource = Res.string.details_role_director)
         PersonKind.Writer -> stringResource(resource = Res.string.details_role_writer)
     }
-    val description = listOfNotNull(
-        person.name,
-        role,
-    ).joinToString(separator = ", ")
+    val description = listOfNotNull(person.name, role).joinToString(separator = ", ")
+    val clickModifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
+
     Column(
-        modifier = Modifier
-            .width(width = 104.dp)
+        modifier = modifier
+            .width(width = width)
+            .then(other = clickModifier)
             .semantics(mergeDescendants = true) { contentDescription = description },
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {

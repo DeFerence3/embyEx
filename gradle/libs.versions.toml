@@ -3,6 +3,7 @@ agp = "9.5.1"
 android-compileSdk = "37"
 android-minSdk = "24"
 android-targetSdk = "37"
+haze = "2.2.0"
 koasty = "0.1.1"
 mardown-renderer = "0.46.0"
 robolectric = "4.18.1"
@@ -43,6 +44,9 @@ runner = "1.7.0"
 core = "1.7.0"
 
 [libraries]
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+haze-blur = { module = "dev.chrisbanes.haze:haze-glass", version.ref = "haze" }
+haze-materials = { module = "dev.chrisbanes.haze:haze-blur-materials", version.ref = "haze" }
 koasty = { module = "io.github.deference3:koasty", version.ref = "koasty" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 mediamp-api = { module = "org.openani.mediamp:mediamp-api", version.ref = "mediamp" }

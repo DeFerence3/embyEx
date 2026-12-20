@@ -112,14 +112,16 @@ kotlin {
 			implementation(libs.koasty)
 			
 			implementation(libs.bundles.markdown)
+
+			implementation(libs.haze)
+			implementation(libs.haze.blur)
+			implementation(libs.haze.materials)
 		}
 		
-		commonTest {
-			dependencies {
-				implementation(libs.kotlin.test)
-				implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
-				implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
-			}
+		commonTest.dependencies{
+			implementation(libs.kotlin.test)
+			implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
+			implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
 		}
 		
 		jvmMain.dependencies {
