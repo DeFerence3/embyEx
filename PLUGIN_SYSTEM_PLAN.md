@@ -241,7 +241,15 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - When a plugin says the account must sign in again, the account is expired, as a 401 does for Emby.
    - `EmbyPerson.artworkUrl` carries a plugin's absolute person image, as `EmbyItem.artwork` does for items.
    - Plugin playback, `streamUrl` and progress reports fail with `UNSUPPORTED` until step 5.
-5. Playback and progress, Home layout routing, image client scoping, and plugin events.
+5. Cleanup: strip Emby logic from the domain and UI. Confirmed with you on 2026-12-21: this comes before plugin playback.
+   - Catalogue models become app-owned: no Emby JSON names, no image URL building and no `Session` reads in the domain. Emby's JSON stays in data-layer models mapped at the boundary, as the Android data-layer guide recommends.
+   - Artwork: an item holds one `Artwork` per `ArtworkKind`, which gives a URL for a requested width. Emby's artwork builds its image URL with that width; a plugin's or a saved file's URL ignores it. Today's image sizes stay the same.
+   - Kinds and times: item, library, stream and person kinds become enums, and runtimes and positions become `kotlin.time.Duration`. Emby type strings and ticks exist only in Emby's mapper and in stored formats.
+   - Stored data keeps its format. Saved downloads still store Emby-shaped item JSON through a data-layer storage model, so existing downloads open unchanged and no Room migration is needed. The sync journal keeps the raw server user-data document; it is redesigned with plugin sync in checkpoint 6.
+   - ViewModels and composables stop reading the global `Session` and use injected domain ports.
+   - Wire types that only the data layer uses, such as `AuthenticateRequest` and `EmbyPlaybackReport`, move into the data layer. The Emby sign-in feature stays Emby-only, so its models (`EmbyServer`, `EmbyUser`, server discovery) keep their names.
+   - Last, a rename-only commit gives the domain and UI neutral names (`MediaItem`, `MediaRepository`, `PlaybackRequest`, `AccountConnection`, the details and player screens). Emby's data classes and the app name keep theirs.
+6. Playback and progress, Home layout routing, image client scoping, and plugin events.
    - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
@@ -344,7 +352,6 @@ Manual checks on Android:
 - **End-to-end plugin flows are not verifiable** until a plugin exists. No new tests will be written unless you ask (AGENTS §2). The first plugin you build is the real acceptance test of the contract.
 
 ## Out of scope / follow-ups
-- Rename `EmbyItem`/`EmbyRepository` to neutral `Media*` names, and `DownloadConnection` to `AccountConnection` (separate rename-only PR).
 - Publish `:pluginsdk` (Maven Central or JitPack) once v1 is stable.
 - More than one active account at a time. The app keeps its single-account model.
 - Desktop/iOS plugin support (it would need a different mechanism than AIDL).

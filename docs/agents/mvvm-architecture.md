@@ -75,6 +75,11 @@ Each screen has this set of files, matching existing screens such as `home` and 
   - is main-safe.
 - Do not add pass-through use cases (AGENTS §2).
 - Domain contracts describe behaviour in app-owned models, and their failures in existing project types.
+- **Catalogue models** (items, streams, people, user data, artwork) carry no server's wire format. Confirmed with the user on 2026-12-21:
+  - Kinds are enums and times are `kotlin.time.Duration`; a server's type strings and time units stay in its mapper.
+  - Artwork is an `Artwork` value per `ArtworkKind` that gives a URL for a requested width, so screens keep their image sizes without knowing any server's URL scheme.
+  - Stored formats don't change with the domain model: the data layer keeps its own storage models, so a model change never needs a Room migration on its own.
+  - Features that exist only for one server, such as Emby sign-in, may keep that server's name and models.
 
 ## Data
 
