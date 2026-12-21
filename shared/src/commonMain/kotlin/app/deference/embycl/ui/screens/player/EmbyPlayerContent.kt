@@ -76,7 +76,7 @@ internal fun EmbyPlayerContent(
                             subtitle = request.item.subtitle(),
                             uri = request.item.url,
                             positionMs = request.item.positionMs,
-                            headers = mapOf("X-Emby-Token" to request.accessToken),
+                            headers = request.streamHeaders,
                             artworkUri = request.item.artworkUrl,
                             queue = request.playerQueue(
                                 autoplay = SettingsPreferences.autoplayNextEnabled,

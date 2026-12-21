@@ -292,6 +292,7 @@ class RemoteEmbyRepository(
                 )
             },
             selectedIndex = playlist.indexOfFirst { it.id == item.id },
+            streamHeaders = mapOf("X-Emby-Token" to token),
             serverUrl = server,
             userId = user,
             accessToken = token,

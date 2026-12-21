@@ -27,9 +27,10 @@ import kotlin.time.TimeSource
 
 /** One media transfer under a C6 lease. No scheduler, Session mutation or UI side effects. */
 @Single(binds = [DownloadTransferEngine::class])
-class EmbyDownloadTransferEngine(
+internal class EmbyDownloadTransferEngine(
     @Named("media_download") private val client: HttpClient,
     private val resolver: DownloadSourceResolver,
+    private val mediaRequests: DownloadMediaRequests,
     private val repository: OfflineRepository,
     private val files: OfflineFileStore,
     private val policy: DownloadTransferPolicy = DownloadTransferPolicy(),
@@ -156,7 +157,10 @@ class EmbyDownloadTransferEngine(
         private suspend fun download(connection: DownloadConnection) {
             val offset = row.task.progress.downloadedBytes
             val requestedTag = row.probe.strongEtag
-            val request = DownloadRequests.media(connection, row.task.key).apply {
+            val request = mediaRequests.media(
+                connection = connection,
+                key = row.task.key,
+            ).apply {
                 if (offset > 0) {
                     header(HttpHeaders.Range, "bytes=$offset-")
                     header(HttpHeaders.IfRange, checkNotNull(requestedTag))

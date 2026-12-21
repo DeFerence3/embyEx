@@ -1,16 +1,9 @@
 package app.deference.embycl.data.repository.home
 
 import app.deference.embycl.core.session.Session
-import app.deference.embycl.core.utils.NetworkUtils.safeApiCall
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeLayoutSync
 import app.deference.embycl.domain.repository.HomeLayoutRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -34,8 +27,8 @@ import org.koin.core.annotation.Single
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Single(binds = [HomeLayoutRepository::class])
-class HomeLayoutRepositoryImpl(
-    private val httpClient: HttpClient,
+internal class HomeLayoutRepositoryImpl(
+    private val remote: HomeLayoutRemote,
 ) : HomeLayoutRepository {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -120,7 +113,7 @@ class HomeLayoutRepositoryImpl(
         }
         _sync.value = HomeLayoutSync.Saving
         try {
-            send(layout = layout)
+            remote.send(layout = layout)
             setPending(
                 account = account,
                 pending = false,
@@ -133,33 +126,7 @@ class HomeLayoutRepositoryImpl(
         }
     }
 
-    private suspend fun fetch(): HomeLayoutPrefs? {
-        if (!online()) return null
-        val stored = safeApiCall {
-            httpClient.get("/DisplayPreferences/$PREFERENCES_ID") {
-                parameter("UserId", Session.userId)
-                parameter("Client", CLIENT)
-            }.body<DisplayPreferencesDto>()
-        }
-        return HomeLayoutCodec.decode(values = stored.customPrefs)
-    }
-
-    private suspend fun send(layout: HomeLayoutPrefs) {
-        safeApiCall {
-            httpClient.post("/DisplayPreferences/$PREFERENCES_ID") {
-                parameter("UserId", Session.userId)
-                setBody(
-                    body = DisplayPreferencesDto(
-                        id = PREFERENCES_ID,
-                        client = CLIENT,
-                        sortBy = "SortName",
-                        sortOrder = "Ascending",
-                        customPrefs = HomeLayoutCodec.encode(layout = layout),
-                    ),
-                )
-            }
-        }
-    }
+    private suspend fun fetch(): HomeLayoutPrefs? = if (online()) remote.fetch() else null
 
     private suspend fun read(account: String): HomeLayoutPrefs =
         Session.preferences.observeString(key = storeKey(account = account)).first()?.let(::decodeStored) ?: HomeLayoutPrefs()
@@ -201,8 +168,6 @@ class HomeLayoutRepositoryImpl(
     private fun pendingKey(account: String) = "home_layout_pending:$account"
 
     private companion object {
-        const val PREFERENCES_ID = "embyex-home"
-        const val CLIENT = "EmbyEx"
         const val LOCAL_ACCOUNT = "local"
     }
 }
