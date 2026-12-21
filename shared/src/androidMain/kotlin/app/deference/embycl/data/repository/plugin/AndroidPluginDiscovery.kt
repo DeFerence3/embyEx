@@ -133,8 +133,8 @@ internal class AndroidPluginDiscovery(
         val apiVersion = service.metaData?.getInt(PluginContract.META_API_VERSION, 0) ?: 0
         return InstalledPlugin(
             id = PluginId(packageName = packageName),
-            name = pluginDisplayText(value = info.applicationInfo?.loadLabel(packageManager)) ?: packageName,
-            versionName = pluginDisplayText(value = info.versionName),
+            name = PluginTrustPolicy.displayText(value = info.applicationInfo?.loadLabel(packageManager)) ?: packageName,
+            versionName = PluginTrustPolicy.displayText(value = info.versionName),
             certificateSha256 = fingerprints.singleOrNull(),
             service = ComponentName(packageName, service.name),
             setupActivity = setupActivity,

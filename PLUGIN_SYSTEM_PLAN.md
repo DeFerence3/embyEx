@@ -230,8 +230,19 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - Reconnection: `OfflineServerConnector` now takes only `DownloadConnection.Emby?`, because only Emby accounts have an address. `OfflineReconnection` verifies plugin accounts through `PluginServerConnector`, which moves checkpoint 6's reconnection item here.
    - Confirmed with you: routing reads the sealed connection (`DownloadEnvironment.connection`), which already says Emby or Plugin and carries the plugin and account ids. There is no `AccountBackend` type and no `ActiveAccount` provider. `DownloadConnection` is renamed to `AccountConnection` in the rename-only follow-up.
    - Not reachable from the UI until checkpoint 5, so Emby behaviour is unchanged.
-4. Catalogue: `PluginCatalogRepository`, mapping and caps, `CatalogRouter`, the EmbyEx defaults.
-5. Playback and progress, Home layout routing, image client scoping.
+4. Catalogue: done.
+   - `CatalogRouter` (bound to itself only) sends each `EmbyRepository` call to `RemoteEmbyRepository`, or to `PluginCatalogRepository` for a plugin connection. With no connection it goes to Emby, as before. `EmbyRepositoryImpl` wraps the router, so the offline decorator and every ViewModel are unchanged.
+   - `PluginBackend` gained the catalogue calls. `AidlPluginBackend` maps every failure to `PluginCallException(PluginFailure)`, an `IOException`, so catalogue callers fall back to saved media as for Emby. The plugin's own error message is never shown.
+   - `PluginModelMapper` maps SDK models onto Emby's type strings and ticks, through `PluginTrustPolicy` (one place for all limits: ids up to 256 characters, names 80, titles 300, text 10,000, URLs 4,096, and caps on libraries, genres, people, streams and sources). Pages are cut to the limit asked for.
+   - Page sizes match Emby's: Continue watching 20, Latest 24, Favorites 24, libraries 100, search 60.
+   - Plugin info (name, version, features) is fetched once per binding in `PluginConnectionManager.info`.
+   - EmbyEx defaults: without `HIDE_FROM_RESUME`, `HiddenFromResumeStore` keeps a per-account list (`resume_hidden:<server>:<user>`, at most 500). An item stays hidden while its resume position is unchanged, so watching it again brings it back. Without `SERVER_INFO`, server details come from the account's server name and the plugin's name and version.
+   - Confirmed with you: without `FAVORITES`, the Favorites row is left out of Home. Search, favorite and played actions without their feature fail with `UNSUPPORTED`, and the UI hides them in checkpoint 5.
+   - When a plugin says the account must sign in again, the account is expired, as a 401 does for Emby.
+   - `EmbyPerson.artworkUrl` carries a plugin's absolute person image, as `EmbyItem.artwork` does for items.
+   - Plugin playback, `streamUrl` and progress reports fail with `UNSUPPORTED` until step 5.
+5. Playback and progress, Home layout routing, image client scoping, and plugin events.
+   - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.

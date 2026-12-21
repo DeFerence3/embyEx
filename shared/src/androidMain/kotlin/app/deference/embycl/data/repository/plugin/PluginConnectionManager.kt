@@ -10,6 +10,7 @@ import app.deference.embycl.core.di.APPLICATION_SCOPE
 import app.deference.embycl.domain.model.plugin.PluginId
 import app.deference.embyex.plugin.sdk.PluginContract
 import app.deference.embyex.plugin.sdk.client.MediaPluginClient
+import app.deference.embyex.plugin.sdk.model.PluginInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,6 +63,19 @@ internal class PluginConnectionManager(
     suspend fun <T> withClient(
         id: PluginId,
         block: suspend (MediaPluginClient) -> T,
+    ): T = withBound(id = id) { bound -> block(bound.client) }
+
+    /**
+     * The plugin's name, version and features. Fetched once per binding: updating
+     * a plugin restarts it, which binds it again. Throws like [withClient].
+     */
+    suspend fun info(id: PluginId): PluginInfo = withBound(id = id) { bound ->
+        bound.info ?: bound.client.getInfo().also { bound.info = it }
+    }
+
+    private suspend fun <T> withBound(
+        id: PluginId,
+        block: suspend (Bound) -> T,
     ): T {
         val plugin = verified(id = id)
         val connection = acquire(plugin = plugin)
@@ -69,7 +83,7 @@ internal class PluginConnectionManager(
             val bound = withTimeoutOrNull(timeout = BIND_TIMEOUT) { connection.session.await() }
                 ?: throw PluginUnavailableException(reason = PluginUnavailableReason.BIND_FAILED)
             return coroutineScope {
-                val work = async { block(bound.client) }
+                val work = async { block(bound) }
                 select<T> {
                     work.onAwait { it }
                     bound.lost.onAwait {
@@ -173,11 +187,14 @@ internal class PluginConnectionManager(
         }
     }
 
-    /** A live binder and a signal that completes when it dies. */
+    /** A live binder, a signal that completes when it dies, and the plugin info once fetched. */
     private class Bound(
         val client: MediaPluginClient,
         val lost: CompletableDeferred<Unit> = CompletableDeferred(),
-    )
+    ) {
+        @Volatile
+        var info: PluginInfo? = null
+    }
 
     /**
      * One binding. Android calls the [ServiceConnection] methods on the main thread.

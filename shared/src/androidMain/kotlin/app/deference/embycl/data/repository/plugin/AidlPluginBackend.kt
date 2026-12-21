@@ -1,14 +1,24 @@
 package app.deference.embycl.data.repository.plugin
 
 import android.os.RemoteException
+import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.ServerInfo
+import app.deference.embycl.domain.model.download.DownloadConnection
 import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginApprovalResult
 import app.deference.embycl.domain.model.plugin.PluginId
 import app.deference.embycl.domain.model.plugin.PluginStatus
 import app.deference.embyex.plugin.sdk.ErrorCode
 import app.deference.embyex.plugin.sdk.PluginException
-import app.deference.embyex.plugin.sdk.model.AccountInfo
+import app.deference.embyex.plugin.sdk.client.MediaPluginClient
 import app.deference.embyex.plugin.sdk.model.AccountState
+import app.deference.embyex.plugin.sdk.request.ChildrenRequest
+import app.deference.embyex.plugin.sdk.request.ItemRequest
+import app.deference.embyex.plugin.sdk.request.LibrariesRequest
+import app.deference.embyex.plugin.sdk.request.SearchRequest
+import app.deference.embyex.plugin.sdk.request.SectionRequest
+import app.deference.embyex.plugin.sdk.request.ServerInfoRequest
+import app.deference.embyex.plugin.sdk.request.UserStateRequest
 import app.deference.embyex.plugin.sdk.request.VerifyAccountRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -17,8 +27,8 @@ import org.koin.core.annotation.Single
 /**
  * Plugins as Android apps bound over AIDL. [AndroidPluginDiscovery] finds them,
  * [PluginTrustStore] remembers approvals, and [PluginConnectionManager] checks
- * both again before every call. Values from plugins pass EmbyEx's own limits
- * here, on top of the SDK's structural checks.
+ * both again before every call. Results pass [PluginModelMapper], which applies
+ * EmbyEx's own limits on top of the SDK's structural checks.
  */
 @Single(binds = [PluginBackend::class])
 internal class AidlPluginBackend(
@@ -72,22 +82,124 @@ internal class AidlPluginBackend(
         accountId: String,
     ): PluginAccountCheck {
         // The id came from the plugin's setup screen; don't send or store one EmbyEx won't keep.
-        if (!isStorableId(value = accountId)) return PluginAccountCheck.Unavailable
-        return try {
-            val state = connections.withClient(id = id) { client ->
-                client.verifyAccount(request = VerifyAccountRequest(accountId = accountId))
+        if (!PluginTrustPolicy.isStorableId(value = accountId)) return PluginAccountCheck.Unavailable
+        val state = try {
+            failingAsPluginCall {
+                connections.withClient(id = id) { client ->
+                    client.verifyAccount(request = VerifyAccountRequest(accountId = accountId))
+                }
             }
-            state.toCheck(
-                id = id,
-                accountId = accountId,
-            )
-        } catch (exception: PluginUnavailableException) {
-            exception.reason.toCheck()
-        } catch (exception: PluginException) {
-            exception.code.toCheck()
-        } catch (_: RemoteException) {
-            PluginAccountCheck.Unavailable
+        } catch (exception: PluginCallException) {
+            return accountCheck(failure = exception.failure)
         }
+        return when (state) {
+            is AccountState.Connected -> PluginModelMapper
+                .account(
+                    info = state.account,
+                    id = id,
+                    accountId = accountId,
+                )
+                ?.let { PluginAccountCheck.Connected(account = it) }
+                ?: PluginAccountCheck.Unavailable
+            AccountState.SignInRequired -> PluginAccountCheck.SignInRequired
+            AccountState.WrongServer -> PluginAccountCheck.WrongServer
+            AccountState.Unavailable -> PluginAccountCheck.Unavailable
+        }
+    }
+
+    override suspend fun details(id: PluginId): PluginDetails = failingAsPluginCall {
+        PluginModelMapper.details(info = connections.info(id = id))
+    }
+
+    override suspend fun serverInfo(account: DownloadConnection.Plugin): ServerInfo = call(account = account) { client ->
+        val request = ServerInfoRequest(accountId = account.accountId)
+        PluginModelMapper.serverInfo(summary = client.getServerInfo(request = request))
+    }
+
+    override suspend fun libraries(account: DownloadConnection.Plugin): List<EmbyItem> = call(account = account) { client ->
+        val request = LibrariesRequest(accountId = account.accountId)
+        PluginModelMapper.libraries(page = client.getLibraries(request = request))
+    }
+
+    override suspend fun section(
+        account: DownloadConnection.Plugin,
+        section: PluginSection,
+        startIndex: Int,
+        limit: Int,
+    ): PluginItemPage = call(account = account) { client ->
+        val request = SectionRequest(
+            accountId = account.accountId,
+            section = PluginModelMapper.section(section = section),
+            startIndex = startIndex,
+            limit = limit,
+        )
+        PluginModelMapper.page(
+            page = client.getSection(request = request),
+            limit = limit,
+        )
+    }
+
+    override suspend fun children(
+        account: DownloadConnection.Plugin,
+        parentId: String,
+        startIndex: Int,
+        limit: Int,
+    ): PluginItemPage = call(account = account) { client ->
+        val request = ChildrenRequest(
+            accountId = account.accountId,
+            parentId = parentId,
+            startIndex = startIndex,
+            limit = limit,
+        )
+        PluginModelMapper.page(
+            page = client.getChildren(request = request),
+            limit = limit,
+        )
+    }
+
+    override suspend fun search(
+        account: DownloadConnection.Plugin,
+        term: String,
+        limit: Int,
+    ): PluginItemPage = call(account = account) { client ->
+        val request = SearchRequest(
+            accountId = account.accountId,
+            term = term,
+            limit = limit,
+        )
+        PluginModelMapper.page(
+            page = client.search(request = request),
+            limit = limit,
+        )
+    }
+
+    /** An item without a usable id, or with another item's id, breaks the contract. */
+    override suspend fun item(
+        account: DownloadConnection.Plugin,
+        itemId: String,
+    ): EmbyItem = call(account = account) { client ->
+        val request = ItemRequest(
+            accountId = account.accountId,
+            itemId = itemId,
+        )
+        PluginModelMapper.item(item = client.getItem(request = request))
+            ?.takeIf { it.id == itemId }
+            ?: throw PluginCallException(failure = PluginFailure.UNAVAILABLE)
+    }
+
+    override suspend fun setUserState(
+        account: DownloadConnection.Plugin,
+        itemId: String,
+        state: PluginUserState,
+        value: Boolean,
+    ) = call(account = account) { client ->
+        val request = UserStateRequest(
+            accountId = account.accountId,
+            itemId = itemId,
+            kind = PluginModelMapper.userState(state = state),
+            value = value,
+        )
+        client.setUserState(request = request)
     }
 
     /** A changed certificate wins over other problems, so the user sees the security warning first. */
@@ -108,13 +220,37 @@ internal class AidlPluginBackend(
         }
     }
 
+    private suspend fun <T> call(
+        account: DownloadConnection.Plugin,
+        block: suspend (MediaPluginClient) -> T,
+    ): T = failingAsPluginCall {
+        connections.withClient(
+            id = account.pluginId,
+            block = block,
+        )
+    }
+
+    /** Turns every way a plugin call can fail into a [PluginCallException]. The plugin's own message is dropped. */
+    private suspend fun <T> failingAsPluginCall(block: suspend () -> T): T = try {
+        block()
+    } catch (exception: PluginUnavailableException) {
+        throw PluginCallException(
+            failure = failure(reason = exception.reason),
+            cause = exception,
+        )
+    } catch (exception: PluginException) {
+        throw PluginCallException(
+            failure = failure(code = exception.code),
+            cause = exception,
+        )
+    } catch (exception: RemoteException) {
+        throw PluginCallException(
+            failure = PluginFailure.UNAVAILABLE,
+            cause = exception,
+        )
+    }
+
     private companion object {
-        /** The longest plugin id EmbyEx stores. Ids are opaque, so this only bounds storage. */
-        const val MAX_ID_LENGTH = 256
-
-        fun isStorableId(value: String): Boolean =
-            value.isNotBlank() && value.length <= MAX_ID_LENGTH && value.none { it.isISOControl() }
-
         fun InstalledPlugin.toPlugin(status: PluginStatus): Plugin = Plugin(
             id = id,
             name = name,
@@ -131,65 +267,44 @@ internal class AidlPluginBackend(
             status = PluginStatus.NotInstalled,
         )
 
-        fun AccountState.toCheck(
-            id: PluginId,
-            accountId: String,
-        ): PluginAccountCheck = when (this) {
-            is AccountState.Connected -> account
-                .toPluginAccount(
-                    id = id,
-                    accountId = accountId,
-                )
-                ?.let { PluginAccountCheck.Connected(account = it) }
-                ?: PluginAccountCheck.Unavailable
-            AccountState.SignInRequired -> PluginAccountCheck.SignInRequired
-            AccountState.WrongServer -> PluginAccountCheck.WrongServer
-            AccountState.Unavailable -> PluginAccountCheck.Unavailable
-        }
-
-        /** Null when the plugin answered for another account, or sent ids EmbyEx won't store. */
-        fun AccountInfo.toPluginAccount(
-            id: PluginId,
-            accountId: String,
-        ): PluginAccount? {
-            if (this.accountId != accountId || !isStorableId(value = serverId) || !isStorableId(value = userId)) {
-                return null
-            }
-            return PluginAccount(
-                accountId = accountId,
-                serverId = serverId,
-                userId = userId,
-                serverName = pluginDisplayText(value = serverName) ?: id.packageName,
-                userName = pluginDisplayText(value = userName) ?: pluginDisplayText(value = userId) ?: userId,
-            )
-        }
-
-        fun ErrorCode.toCheck(): PluginAccountCheck = when (this) {
-            ErrorCode.AUTH_REQUIRED,
-            ErrorCode.NOT_FOUND,
+        /** What a failed account check means for signing in or reconnecting. */
+        fun accountCheck(failure: PluginFailure): PluginAccountCheck = when (failure) {
+            PluginFailure.NOT_APPROVED -> PluginAccountCheck.NotApproved
+            PluginFailure.SIGN_IN_REQUIRED,
+            PluginFailure.NOT_FOUND,
             -> PluginAccountCheck.SignInRequired
-            ErrorCode.WRONG_SERVER -> PluginAccountCheck.WrongServer
+            PluginFailure.WRONG_SERVER -> PluginAccountCheck.WrongServer
+            PluginFailure.NOT_INSTALLED,
+            PluginFailure.UNSUPPORTED,
+            PluginFailure.UNAVAILABLE,
+            -> PluginAccountCheck.Unavailable
+        }
+
+        fun failure(reason: PluginUnavailableReason): PluginFailure = when (reason) {
+            PluginUnavailableReason.NOT_APPROVED,
+            PluginUnavailableReason.SIGNATURE_CHANGED,
+            -> PluginFailure.NOT_APPROVED
+            PluginUnavailableReason.NOT_INSTALLED -> PluginFailure.NOT_INSTALLED
+            PluginUnavailableReason.INCOMPATIBLE,
+            PluginUnavailableReason.BIND_FAILED,
+            PluginUnavailableReason.DIED,
+            -> PluginFailure.UNAVAILABLE
+        }
+
+        fun failure(code: ErrorCode): PluginFailure = when (code) {
+            ErrorCode.AUTH_REQUIRED -> PluginFailure.SIGN_IN_REQUIRED
+            ErrorCode.NOT_FOUND -> PluginFailure.NOT_FOUND
+            ErrorCode.UNSUPPORTED -> PluginFailure.UNSUPPORTED
+            ErrorCode.WRONG_SERVER -> PluginFailure.WRONG_SERVER
             ErrorCode.INTERNAL,
             ErrorCode.NETWORK,
             ErrorCode.SERVER,
-            ErrorCode.UNSUPPORTED,
             ErrorCode.RATE_LIMITED,
             ErrorCode.ACCESS_DENIED,
             ErrorCode.RESPONSE_TOO_LARGE,
             ErrorCode.INVALID_REQUEST,
             ErrorCode.TIMEOUT,
-            -> PluginAccountCheck.Unavailable
-        }
-
-        fun PluginUnavailableReason.toCheck(): PluginAccountCheck = when (this) {
-            PluginUnavailableReason.NOT_APPROVED,
-            PluginUnavailableReason.SIGNATURE_CHANGED,
-            -> PluginAccountCheck.NotApproved
-            PluginUnavailableReason.NOT_INSTALLED,
-            PluginUnavailableReason.INCOMPATIBLE,
-            PluginUnavailableReason.BIND_FAILED,
-            PluginUnavailableReason.DIED,
-            -> PluginAccountCheck.Unavailable
+            -> PluginFailure.UNAVAILABLE
         }
     }
 }

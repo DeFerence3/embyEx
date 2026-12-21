@@ -34,11 +34,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import org.koin.core.annotation.Single
 
-/** The catalogue boundary: screens consume the same models regardless of their source. */
+/** The catalogue boundary: screens consume the same models regardless of their source. [remote] picks Emby or the account's plugin. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Single(binds = [EmbyRepository::class])
-class EmbyRepositoryImpl(
-    private val remote: RemoteEmbyRepository,
+internal class EmbyRepositoryImpl(
+    private val remote: CatalogRouter,
     private val offline: OfflineRepository,
     private val storage: OfflineStorage,
     private val playback: OfflinePlaybackCoordinator,
