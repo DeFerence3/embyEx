@@ -60,7 +60,11 @@ class HomeLayoutSettingsViewModel(
                     top = resolved.top,
                     cardSize = resolved.cardSize,
                     rows = resolved.toLayoutRows(libraries = libraries),
-                    sync = if (canSave) sync else HomeLayoutSync.LocalOnly,
+                    sync = when {
+                        session.browsingLocalFiles -> HomeLayoutSync.DeviceOnly
+                        canSave -> sync
+                        else -> HomeLayoutSync.LocalOnly
+                    },
                 )
             }.collect { next -> _state.update { next.copy(resetNotice = it.resetNotice) } }
         }

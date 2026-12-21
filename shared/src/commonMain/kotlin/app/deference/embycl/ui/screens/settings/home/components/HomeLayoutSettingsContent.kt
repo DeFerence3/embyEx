@@ -53,6 +53,7 @@ import embyex.shared.generated.resources.home_edit
 import embyex.shared.generated.resources.home_edit_card_comfortable
 import embyex.shared.generated.resources.home_edit_card_large
 import embyex.shared.generated.resources.home_edit_card_size
+import embyex.shared.generated.resources.home_edit_device_only
 import embyex.shared.generated.resources.home_edit_hint
 import embyex.shared.generated.resources.home_edit_local_only
 import embyex.shared.generated.resources.home_edit_reset
@@ -265,6 +266,7 @@ private fun SyncLine(sync: HomeLayoutSync) {
         HomeLayoutSync.Saved -> Icons.Outlined.CloudDone to stringResource(resource = Res.string.home_edit_saved)
         HomeLayoutSync.Saving -> Icons.Outlined.Sync to stringResource(resource = Res.string.home_edit_saving)
         HomeLayoutSync.LocalOnly -> Icons.Outlined.Smartphone to stringResource(resource = Res.string.home_edit_local_only)
+        HomeLayoutSync.DeviceOnly -> Icons.Outlined.Smartphone to stringResource(resource = Res.string.home_edit_device_only)
     }
     Row(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

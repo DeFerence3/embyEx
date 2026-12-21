@@ -221,6 +221,7 @@
     <string name="home_edit_saved">Saved to your account · used on all your devices</string>
     <string name="home_edit_saving">Saving…</string>
     <string name="home_edit_local_only">Saved on this device · syncs when it can</string>
+    <string name="home_edit_device_only">Saved on this device</string>
     <string name="home_preview">Preview</string>
     <string name="home_preview_description">Preview of Home</string>
     <string name="home_preview_top">%1$s at the top</string>

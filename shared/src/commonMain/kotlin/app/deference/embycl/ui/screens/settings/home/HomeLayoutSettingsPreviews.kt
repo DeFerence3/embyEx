@@ -94,6 +94,10 @@ private fun ManySectionsPreview() = SettingsPreview(
 @Composable
 private fun OfflinePreview() = SettingsPreview(state = loadedState.copy(sync = HomeLayoutSync.LocalOnly))
 
+@Preview(name = "Edit Home · local files", widthDp = 393, heightDp = 873)
+@Composable
+private fun LocalFilesPreview() = SettingsPreview(state = loadedState.copy(sync = HomeLayoutSync.DeviceOnly))
+
 @Preview(name = "Edit Home · saving", widthDp = 393, heightDp = 873)
 @Composable
 private fun SavingPreview() = SettingsPreview(state = loadedState.copy(sync = HomeLayoutSync.Saving))
