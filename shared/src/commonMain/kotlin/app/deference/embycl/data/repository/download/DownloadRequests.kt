@@ -12,9 +12,9 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.encodedPath
 import io.ktor.http.takeFrom
 
-/** Runtime requests only. Persist DownloadKey, then rebuild against the current connection. */
+/** Emby runtime requests only. Persist DownloadKey, then rebuild against the current connection. */
 internal object DownloadRequests {
-    fun metadata(connection: DownloadConnection, vararg segments: String, authenticated: Boolean = true): HttpRequestBuilder =
+    fun metadata(connection: DownloadConnection.Emby, vararg segments: String, authenticated: Boolean = true): HttpRequestBuilder =
         HttpRequestBuilder().apply {
             url.takeFrom(apiUrl(connection, *segments))
             header(HttpHeaders.Accept, "application/json")
@@ -22,7 +22,7 @@ internal object DownloadRequests {
             if (authenticated) header("X-Emby-Token", connection.accessToken)
         }
 
-    fun media(connection: DownloadConnection, key: DownloadKey): HttpRequestBuilder {
+    fun media(connection: DownloadConnection.Emby, key: DownloadKey): HttpRequestBuilder {
         require(connection.serverId == key.serverId && connection.userId == key.userId) {
             "Download belongs to a different account."
         }
@@ -35,7 +35,7 @@ internal object DownloadRequests {
         }
     }
 
-    private fun apiUrl(connection: DownloadConnection, vararg segments: String): Url {
+    private fun apiUrl(connection: DownloadConnection.Emby, vararg segments: String): Url {
         val base = Url(connection.baseUrl)
         require(base.protocol == URLProtocol.HTTP || base.protocol == URLProtocol.HTTPS) {
             "Server address must use HTTP or HTTPS."

@@ -1,5 +1,7 @@
 package app.deference.embycl.data.repository.download
 
+import app.deference.embycl.data.repository.plugin.PluginServerConnector
+import app.deference.embycl.domain.model.download.DownloadConnection
 import app.deference.embycl.domain.model.download.DownloadStatus
 import app.deference.embycl.domain.model.download.OfflineAccountKey
 import app.deference.embycl.domain.repository.DownloadEnvironment
@@ -23,10 +25,11 @@ import org.koin.core.annotation.Single
 import kotlin.time.Duration.Companion.milliseconds
 
 @Single(binds = [ServerReconnector::class])
-class OfflineReconnection(
+internal class OfflineReconnection(
     private val session: OfflineUiSession,
     private val environment: DownloadEnvironment,
     private val connector: OfflineServerConnector,
+    private val pluginConnector: PluginServerConnector,
     private val reconciler: OfflineReconciler,
     private val repository: OfflineRepository,
     private val controller: DownloadController
@@ -51,7 +54,10 @@ class OfflineReconnection(
             while (currentCoroutineContext().isActive) {
                 try {
                     // Generic Internet validation is deliberately not a prerequisite for a LAN probe.
-                    val result = connector.verify(account, connection.baseUrl, connection)
+                    val result = when (connection) {
+                        is DownloadConnection.Emby -> connector.verify(account, connection.baseUrl, connection)
+                        is DownloadConnection.Plugin -> pluginConnector.verify(connection = connection)
+                    }
                     if (environment.connection.value !== connection || session.account.value?.key != account) return@collectLatest
                     when (result) {
                         OfflineServerResult.CONNECTED -> {

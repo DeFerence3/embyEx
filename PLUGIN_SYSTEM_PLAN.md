@@ -218,6 +218,21 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
 - Run the Emby regression for Home layout sync, playback and downloads after this checkpoint (see Verification).
 
 ### 4. Plugin accounts and the Android plugin data layer (`shared/src/androidMain/.../data/plugin/`)
+**Progress**, in the five steps agreed for this checkpoint:
+1. Discovery and trust: done (`AndroidPluginDiscovery`, `PluginTrustStore`).
+2. Connection: done (`PluginConnectionManager`, and an injected `@Named(APPLICATION_SCOPE)` coroutine scope in `CoroutineModule` for work that outlives a screen).
+3. Plugin accounts: done.
+   - `DownloadConnection` is sealed (`Emby`, `Plugin`). Emby's download and sync classes refuse plugin accounts: the resolver rejects with `UNSUPPORTED_SOURCE`, sync fails with `UNSUPPORTED`, the asset fetcher skips, and the media request source throws, which is unreachable because the resolver runs first.
+   - `Session` stores `plugin_id` and `plugin_account_id`. A stored `plugin_id` marks a plugin account, so there is no separate `backend` key that could disagree with it. `loginPlugin` clears any Emby token. `expirePluginAccount` keeps the offline account, like Emby expiry does.
+   - Plugin servers are stored as `plugin:<package>:<server id>` (`pluginServerId`), from this step on rather than from checkpoint 6.
+   - `PluginBackend` (common, `internal`) is the one platform-bound data source: `AidlPluginBackend` on Android, `NoPluginBackend` on JVM and iOS (your choice: stubs). `PluginRepositoryImpl` is common, and writes the account through the narrow `PluginAccountSession` port.
+   - Revoking the plugin of the active account also signs out (your choice).
+   - Reconnection: `OfflineServerConnector` now takes only `DownloadConnection.Emby?`, because only Emby accounts have an address. `OfflineReconnection` verifies plugin accounts through `PluginServerConnector`, which moves checkpoint 6's reconnection item here.
+   - `AccountBackend` and the `ActiveAccount` provider are not added yet. Their first user is routing in step 4, so their shape will be confirmed with you then.
+   - Not reachable from the UI until checkpoint 5, so Emby behaviour is unchanged.
+4. Catalogue: `PluginCatalogRepository`, mapping and caps, `CatalogRouter`, the EmbyEx defaults.
+5. Playback and progress, Home layout routing, image client scoping.
+
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `AccountBackend` (sealed: `Emby`, `Plugin(pluginId, …)`).
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
@@ -241,7 +256,7 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
   - Caps strings, lists and page sizes.
   - Sends artwork headers only to the account's declared `imageOrigins`.
   - Maps `sdk.model` types to domain models: `ItemKind` to the Emby type strings the UI relies on (`isEpisode()` and others), and `Duration` to ticks.
-- **Koin:** `@Single(binds=[…])` in `PlatformPluginBackend.android.kt`, `.jvm.kt` and `.ios.kt`, the same pattern as `PlatformOfflineFileStore.*.kt`. JVM and iOS report no plugins.
+- **Koin:** `@Single(binds = [PluginBackend::class])` on `AidlPluginBackend` in androidMain, and on `NoPluginBackend` in `NoPluginBackend.jvm.kt` and `NoPluginBackend.ios.kt`. JVM and iOS report no plugins.
 - `PluginCatalogRepository` applies the EmbyEx defaults from the table above whenever a capability is missing: local hidden-from-resume list, host-built up-next queue, next-season opener, and server info from `PluginInfo`. The local lists use DataStore keys scoped to the namespaced account, like `home_layout:`.
 
 ### 5. UI (commonMain, MVVM per AGENTS §8)
@@ -258,7 +273,7 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
 - **Account isolation:** the host stores a plugin's `serverId` as `plugin:<pluginId>:<serverId>`. A plugin can never address another account's downloads, and the `DownloadKey` shape stays the same.
 - **Room v1 → v2:** add `backend` (NOT NULL DEFAULT 'emby') and a nullable `pluginId` to `offline_accounts`. Export `schemas/…/2.json` and register the migration in `buildOfflineDatabase()`.
 - **Plugin paths:** source resolution, ticket-based media, subtitle and artwork transfer, and user-data read/write. User data maps to `EmbyUserData`, then to `JsonObject`, so the existing `PlaybackSyncJournal` format stays the same.
-- **Reconnection:** `verifyAccount` replaces the address probe for plugin accounts.
+- **Reconnection:** done in checkpoint 4, step 3: `verifyAccount` replaces the address probe for plugin accounts.
 - **Plugin uninstalled:** saved files stay playable locally, sync pauses, and a banner says why.
 - **WorkManager:** `DownloadWorker` binds through `PluginConnectionManager` with the application context. The foreground worker keeps the plugin process at a usable priority.
 
@@ -303,6 +318,7 @@ Commands, with real results reported. Anything that fails or is unavailable is r
 - If signing is available: `./gradlew :androidApp:assembleRelease`, to exercise R8.
 - iOS: `:shared:linkDebugFrameworkIosSimulatorArm64` needs macOS, so you will be asked to run it.
 - Room: `schemas/2.json` must be generated, and the migration must open an existing v1 database without losing data. Install the new build over the current one with saved downloads.
+- Lint coverage gap, found in checkpoint 4: `:shared` has no Android lint task for its main sources (only `lintAnalyzeAndroidHostTest`), and `:androidApp:lintDebug` doesn't analyze them. Plugin host code in `:shared` is therefore checked with the IDE's inspections instead. Enabling lint there is a build change that needs your approval.
 
 Manual checks on Android:
 - **Emby regression, after checkpoints 3 and 6:**

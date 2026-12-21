@@ -133,8 +133,8 @@ internal class AndroidPluginDiscovery(
         val apiVersion = service.metaData?.getInt(PluginContract.META_API_VERSION, 0) ?: 0
         return InstalledPlugin(
             id = PluginId(packageName = packageName),
-            name = displayText(value = info.applicationInfo?.loadLabel(packageManager)) ?: packageName,
-            versionName = displayText(value = info.versionName),
+            name = pluginDisplayText(value = info.applicationInfo?.loadLabel(packageManager)) ?: packageName,
+            versionName = pluginDisplayText(value = info.versionName),
             certificateSha256 = fingerprints.singleOrNull(),
             service = ComponentName(packageName, service.name),
             setupActivity = setupActivity,
@@ -201,17 +201,7 @@ internal class AndroidPluginDiscovery(
     private companion object {
         /** The oldest plugin API this EmbyEx can talk to. */
         const val MIN_API_VERSION = 1
-
-        /** Plugin labels and versions are untrusted: one line, no control characters, bounded length. */
-        const val MAX_DISPLAY_LENGTH = 80
         const val SHA256_BYTES = 32
-
-        fun displayText(value: CharSequence?): String? = value
-            ?.toString()
-            ?.filterNot { it.isISOControl() }
-            ?.trim()
-            ?.take(n = MAX_DISPLAY_LENGTH)
-            ?.takeIf { it.isNotEmpty() }
 
         fun formatFingerprint(digest: ByteArray): String =
             digest.joinToString(separator = ":") { byte -> "%02X".format(byte) }

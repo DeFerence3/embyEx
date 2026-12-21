@@ -41,7 +41,11 @@ class EmbyDownloadSourceResolver(
         itemId: String,
         mediaSourceId: String?,
     ): DownloadResolution = try {
-        resolveChecked(connection, itemId, mediaSourceId)
+        when (connection) {
+            is DownloadConnection.Emby -> resolveChecked(connection, itemId, mediaSourceId)
+            // Emby can't serve a plugin account; plugin downloads come with offline parity.
+            is DownloadConnection.Plugin -> DownloadResolution.Rejected(DownloadRejection.UNSUPPORTED_SOURCE)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Rejection) {
@@ -57,7 +61,7 @@ class EmbyDownloadSourceResolver(
     }
 
     private suspend fun resolveChecked(
-        connection: DownloadConnection,
+        connection: DownloadConnection.Emby,
         itemId: String,
         mediaSourceId: String?,
     ): DownloadResolution {
@@ -100,7 +104,7 @@ class EmbyDownloadSourceResolver(
     }
 
     private suspend inline fun <reified T> metadata(
-        connection: DownloadConnection,
+        connection: DownloadConnection.Emby,
         vararg segments: String,
         authenticated: Boolean = true,
     ): T {
@@ -115,7 +119,7 @@ class EmbyDownloadSourceResolver(
         }
     }
 
-    private suspend fun probe(connection: DownloadConnection, source: DownloadSource): DownloadProbe {
+    private suspend fun probe(connection: DownloadConnection.Emby, source: DownloadSource): DownloadProbe {
         val request = DownloadRequests.media(connection, source.key).apply {
             header(HttpHeaders.Range, "bytes=0-0")
             timeout { requestTimeoutMillis = 15_000 }

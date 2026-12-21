@@ -20,8 +20,9 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun read(connection: DownloadConnection, itemId: String): OfflineRemoteMedia = bounded {
-        verify(connection)
-        val body = response(DownloadRequests.metadata(connection, "Users", connection.userId, "Items", itemId))
+        val emby = emby(connection)
+        verify(emby)
+        val body = response(DownloadRequests.metadata(emby, "Users", emby.userId, "Items", itemId))
         val root = json.parseToJsonElement(body).jsonObject
         val item = json.decodeFromJsonElement<EmbyItem>(root)
         if (item.id != itemId || (item.serverId != null && item.serverId != connection.serverId)) fail(OfflineSyncFailure.WRONG_SERVER)
@@ -34,8 +35,9 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
 
     override suspend fun write(connection: DownloadConnection, itemId: String, userData: JsonObject) {
         bounded {
-            verify(connection)
-            response(DownloadRequests.metadata(connection, "Users", connection.userId, "Items", itemId, "UserData").apply {
+            val emby = emby(connection)
+            verify(emby)
+            response(DownloadRequests.metadata(emby, "Users", emby.userId, "Items", itemId, "UserData").apply {
                 method = HttpMethod.Post
                 contentType(ContentType.Application.Json)
                 setBody(userData.toString())
@@ -43,7 +45,13 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
         }
     }
 
-    private suspend fun verify(connection: DownloadConnection) {
+    // Emby can't serve a plugin account; plugin sync comes with offline parity.
+    private fun emby(connection: DownloadConnection): DownloadConnection.Emby = when (connection) {
+        is DownloadConnection.Emby -> connection
+        is DownloadConnection.Plugin -> fail(OfflineSyncFailure.UNSUPPORTED)
+    }
+
+    private suspend fun verify(connection: DownloadConnection.Emby) {
         when (connector.verify(OfflineAccountKey(connection.serverId, connection.userId), connection.baseUrl, connection)) {
             OfflineServerResult.CONNECTED -> Unit
             OfflineServerResult.SIGN_IN_REQUIRED -> fail(OfflineSyncFailure.AUTHENTICATION)

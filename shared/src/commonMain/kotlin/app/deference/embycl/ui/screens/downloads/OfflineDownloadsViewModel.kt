@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.deference.embycl.data.local.database.OfflineStorage
 import app.deference.embycl.data.repository.download.DownloadController
 import app.deference.embycl.data.repository.download.OfflinePlaybackCoordinator
+import app.deference.embycl.domain.model.download.DownloadConnection
 import app.deference.embycl.domain.model.download.DownloadStatus
 import app.deference.embycl.domain.model.download.LocalPlaybackOutcome
 import app.deference.embycl.domain.model.download.OfflineAsset
@@ -250,7 +251,12 @@ class OfflineDownloadsViewModel(
         _state.update { it.copy(connection = it.connection.copy(isConnecting = true, error = null)) }
         connecting = viewModelScope.launch {
             try {
-                val result = connector.verify(account.key, address, connection)
+                // A typed address can only reach an Emby server; a plugin account's token-less probe never matches.
+                val emby = when (connection) {
+                    is DownloadConnection.Emby -> connection
+                    is DownloadConnection.Plugin, null -> null
+                }
+                val result = connector.verify(account.key, address, emby)
                 if (session.account.value?.key != account.key || environment.connection.value !== connection) return@launch
                 when (result) {
                     OfflineServerResult.CONNECTED -> { session.acceptAddress(address); session.setConnected(true) }

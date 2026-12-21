@@ -15,6 +15,7 @@ interface OfflineUiSession {
 }
 
 enum class OfflineServerResult { CONNECTED, SIGN_IN_REQUIRED, WRONG_SERVER, UNAVAILABLE }
+/** Probes a server address. Emby accounts only: plugin accounts have no address. */
 interface OfflineServerConnector {
-    suspend fun verify(account: OfflineAccountKey, address: String, connection: DownloadConnection?): OfflineServerResult
+    suspend fun verify(account: OfflineAccountKey, address: String, connection: DownloadConnection.Emby?): OfflineServerResult
 }

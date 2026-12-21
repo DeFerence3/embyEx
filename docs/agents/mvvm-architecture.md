@@ -105,9 +105,11 @@ Domain decisions confirmed with the user:
 - **Activity results stay in the UI:** the sign-in screen's result is an Activity result, so its type belongs to the UI layer, not the domain.
 
 - **UI:** `PluginsScreen` (route), `PluginsScreenContent`, `PluginsViewModel`, `PluginsState` and `PluginsAction` in `ui/screens/plugins/`, plus `components/` for rows and the approval dialog.
-- **Repository:** `PluginsViewModel` depends on the domain `PluginRepository`.
-  - Its Android implementation combines discovery and trust data sources in `androidMain`.
-  - JVM and iOS bind an implementation that reports no plugins.
+- **Repository:** `PluginsViewModel` depends on the domain `PluginRepository`, implemented once in common code by `PluginRepositoryImpl`.
+  - It reaches plugins through the `internal` `PluginBackend` data source. `AidlPluginBackend` on Android combines discovery, trust and the connection manager. `NoPluginBackend` on JVM and iOS reports no plugins (confirmed with the user on 2026-12-21).
+  - It writes the active account through the `internal` `PluginAccountSession` port, not the `Session` object.
+  - Revoking the plugin of the active account also signs out (confirmed with the user on 2026-12-21).
+  - Stored plugin server ids are namespaced as `plugin:<package>:<server id>`, so one plugin can never address another's accounts or downloads.
 - **Catalogue:** plugin accounts are routed beneath the existing ports (`CatalogRouter : EmbyRepository`), so existing ViewModels don't change.
 - **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
 

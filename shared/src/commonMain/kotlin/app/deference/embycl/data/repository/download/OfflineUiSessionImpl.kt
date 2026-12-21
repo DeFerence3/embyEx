@@ -14,5 +14,8 @@ class OfflineUiSessionImpl : OfflineUiSession {
     override fun setConnected(value: Boolean) = Session.setConnected(value)
     override fun acceptAddress(address: String) = Session.updateServerUrl(address)
     override fun signOut() = Session.logout()
-    override fun expire(connection: DownloadConnection) = Session.expireAuthentication(connection.accessToken)
+    override fun expire(connection: DownloadConnection) = when (connection) {
+        is DownloadConnection.Emby -> Session.expireAuthentication(connection.accessToken)
+        is DownloadConnection.Plugin -> Session.expirePluginAccount(connection.accountId)
+    }
 }
