@@ -139,6 +139,8 @@ kotlin {
 				implementation(libs.androidx.work)
 				implementation(libs.androidx.activity.compose)
 				implementation(libs.ktor.client.okhttp)
+				// AIDL contract and parcelables shared with plugin apps.
+				implementation(project(":pluginsdk"))
 			}
 		}
 

@@ -1,0 +1,108 @@
+# MVVM and clean architecture rules
+
+These rules apply to new and changed features in `:shared` and `:coreui`. They expand AGENTS.md §6 and §8, which win when the two disagree. The Android architecture guide is the source; where this repository names things differently, the repository's names are used.
+
+## Layers
+
+```
+UI (Compose)  →  ViewModel  →  domain contracts and models  ←  data implementations
+```
+
+| Layer | Where | May depend on | Must not depend on |
+|---|---|---|---|
+| UI | `ui/screens/<feature>/`, `ui/core/components/`, `:coreui` | ViewModel state and actions, theme, resources | Repositories, data sources, Koin lookups below the route |
+| ViewModel | `ui/screens/<feature>/<Feature>ViewModel.kt` | Domain contracts (repositories, use cases) | Data sources, DAOs, HTTP or plugin clients, `Context`, `Activity`, `Resources`, `Application`, other ViewModels |
+| Domain | `domain/model`, `domain/repository` | Kotlin and coroutines only | Compose, Android, Ktor, Room, Koin, AIDL, `:pluginsdk` |
+| Data | `data/…`; platform parts in `androidMain`, `jvmMain` and `iosMain` | Domain contracts, transport, storage | UI |
+
+- Platform data code sits behind a common interface, bound by Koin per platform. An example is `PlatformOfflineFileStore.*.kt`.
+- **Plugins:**
+  - `:pluginsdk` types appear only in `shared/src/androidMain` data code.
+  - ViewModels and the domain see app-owned models such as `PluginId`, `Plugin` and `PluginStatus`.
+
+## Screen files
+
+Each screen has this set of files, matching existing screens such as `home` and `settings`:
+
+| File | Role |
+|---|---|
+| `XxxScreen.kt` | Route. Resolves `koinViewModel()`, collects `state` with `collectAsStateWithLifecycle()`, and passes `state` and `onAction` down |
+| `XxxScreenContent` | Stateless content. Renders `state` and forwards user input as actions |
+| `XxxViewModel.kt` | `@KoinViewModel`, constructor injection |
+| `XxxState.kt` | Immutable data class. Loading, empty, error and content are explicit |
+| `XxxAction.kt` | `sealed interface` of user and system actions |
+| `XxxUiMapper.kt` | Optional. Domain models to display models |
+| `components/` | `internal` pieces of a large screen |
+
+## ViewModel
+
+- **Scope:** one ViewModel per screen or navigation entry. Never scope one to the whole app.
+- **State:** expose one `val state: StateFlow<XxxState>`.
+  - For simple state, back it with a private `MutableStateFlow` and `asStateFlow()`.
+  - For state built from repository streams, use `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)`.
+  - Update with `_state.update { }`, and keep the lambda free of side effects.
+- **Actions:** receive input through `fun onAction(action: XxxAction)`. Handle sealed actions exhaustively, without `else`.
+- **Coroutines and errors:**
+  - Do work in `viewModelScope`.
+  - Rethrow `CancellationException`.
+  - Turn failures into state. Never turn them into empty or success results.
+- **Logic placement:** business logic belongs in repositories or use cases. UI logic belongs in the UI, meaning formatting with resources, navigation, snackbars and focus.
+- **No one-off events in new code.** Do not add a `Channel` or `SharedFlow` for messages, errors or navigation.
+  - Put the outcome in state.
+  - The UI acts on it, then sends an acknowledgement action, for example `HomeAction.DismissNotice`.
+  - Existing `events` channels, such as the one in `SignInViewModel`, stay until their screen is reworked (AGENTS §8).
+- **Navigation:**
+  - When the user starts it, the route receives a callback lambda.
+  - When the ViewModel starts it, it sets a state field. The route observes the field, navigates, then acknowledges.
+
+## UI
+
+- **No ViewModels below the route.** Never pass a ViewModel to content or components. Pass state slices and lambdas instead.
+- **Element state:** UI element state (expanded, selected tab, scroll) stays in Compose.
+  - Use `rememberSaveable` where the state should survive.
+  - Reusable components use plain state holders, never ViewModels.
+- **Event parameters** are named `on` + verb + target: `onRetryClick`, `onPluginSelected`.
+- **Lists:** lazy lists use stable keys and receive callbacks as lambdas.
+- **Composition:** no IO or coroutine launches in composition. Use keyed `LaunchedEffect`, `DisposableEffect` and `rememberUpdatedState` as AGENTS §8 describes.
+
+## Domain
+
+- The domain layer is optional. Add a use case only when several ViewModels share logic, or a ViewModel's logic grows too complex.
+- A use case:
+  - is named `VerbNounUseCase`;
+  - exposes `operator fun invoke`;
+  - holds no mutable state;
+  - is main-safe.
+- Do not add pass-through use cases (AGENTS §2).
+- Domain contracts describe behaviour in app-owned models, and their failures in existing project types.
+
+## Data
+
+- One repository per data type. It is the single source of truth for that data and hides its data sources.
+- **Data sources** wrap exactly one source each: network, disk, or a plugin process.
+  - Name them by the data and the kind of source (`PluginCatalogRemoteDataSource`), never by the library behind them.
+  - Follow the surrounding feature's existing names.
+- **Threading:** repositories and data sources are main-safe. Inject dispatchers for blocking work.
+- **Returns:** use `suspend` for one result and `Flow` for observations.
+- **Models:** expose immutable models, and map transport or storage models at the boundary.
+- **Errors and lifetime:**
+  - Catch at the boundary and map to domain failures. Rethrow cancellation.
+  - Work that must outlive a screen uses an injected application scope.
+
+## Plugin feature map
+
+- **UI:** `PluginsScreen` (route), `PluginsScreenContent`, `PluginsViewModel`, `PluginsState` and `PluginsAction` in `ui/screens/plugins/`, plus `components/` for rows and the approval dialog.
+- **Repository:** `PluginsViewModel` depends on the domain `PluginRepository`.
+  - Its Android implementation combines discovery and trust data sources in `androidMain`.
+  - JVM and iOS bind an implementation that reports no plugins.
+- **Catalogue:** plugin accounts are routed beneath the existing ports (`CatalogRouter : EmbyRepository`), so existing ViewModels don't change.
+- **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
+
+## Sources
+
+- [Recommendations for Android architecture](https://developer.android.com/topic/architecture/recommendations)
+- [UI layer](https://developer.android.com/topic/architecture/ui-layer)
+- [State holders and UI state](https://developer.android.com/topic/architecture/ui-layer/stateholders)
+- [UI events](https://developer.android.com/topic/architecture/ui-layer/events)
+- [Domain layer](https://developer.android.com/topic/architecture/domain-layer)
+- [Data layer](https://developer.android.com/topic/architecture/data-layer)

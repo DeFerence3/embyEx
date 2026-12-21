@@ -6,7 +6,8 @@ Compose/CMP work: load the compose skill first; it picks the path and the files 
 ## 1. Repository facts
 
 - Read the nearest `AGENTS.md`, `settings.gradle.kts`, relevant module build files, and `gradle/libs.versions.toml` before editing. Build files are the source of truth for targets and versions.
-- Current modules: `:shared`, `:player`, `:coreui`, `:androidApp`, and `:desktopApp`. There is no `:composeApp`, `:shared:di`, or `:ui-design-system` module.
+- Current modules: `:shared`, `:player`, `:coreui`, `:pluginsdk`, `:androidApp`, and `:desktopApp`. There is no `:composeApp`, `:shared:di`, or `:ui-design-system` module.
+- `:pluginsdk` is a plain Android library (`com.android.library`), not a KMP module. It holds the plugin AIDL contract and its Kotlin SDK, and only `:shared`'s `androidMain` depends on it.
 - Shared targets are Android, JVM desktop (`jvm()`), `iosArm64`, and `iosSimulatorArm64`. Web/Wasm is not currently configured; do not claim it is built or tested.
 - Shared Kotlin code lives under `shared/src/commonMain/kotlin/app/deference/embycl`. Koin wiring is in `core/di`, theme definitions in `ui/theme`, and reusable UI in `ui/core/components`.
 - `:player` owns the embedded player, its resources/colors, `PlaybackPosition`, platform engines, and desktop JNI packaging under `player/src`. It retains the existing packages and has no dependency on `:shared`. Emby and offline playback coordination stay in `:shared`.
@@ -148,9 +149,22 @@ Recheck linked official documentation before version-sensitive changes. Document
 - Keep implementation plans, technical architecture, module details, dependency versions, Gradle commands, native packaging notes, test reports, debugging history, and lengthy limitations in `docs/` or other appropriate developer documentation—not in `README.md`. Mention limitations in the README only when they directly affect users, and keep them brief.
 - Before editing, ask: **Would a prospective installer or current user need this information to decide whether to install or how to use EmbyEx?** If not, leave the README unchanged. Report user-facing README changes in the task summary; do not use the README itself as the task summary.
 
+## 13. Topic guides
+
+Read the matching guide before working in its area. Each one records researched rules and the sources behind them. These sections win when a guide disagrees with them.
+
+| Guide | Read before |
+|---|---|
+| [docs/agents/mvvm-architecture.md](docs/agents/mvvm-architecture.md) | Adding or changing a screen, ViewModel, use case, repository or data source |
+| [docs/agents/aidl-contract.md](docs/agents/aidl-contract.md) | Adding or changing any `.aidl` file in `:pluginsdk` |
+| [docs/agents/plugin-sdk.md](docs/agents/plugin-sdk.md) | Changing the `:pluginsdk` Kotlin API, or EmbyEx code that talks to plugins |
+
+When a decision is unclear, ask the user rather than assume. Record the confirmed answer in the matching guide.
+
 ## Project decisions
 
 - MediaMP is a JVM-only implementation detail of `:player`. Shared playback contracts, state, tracks, and subtitle descriptions use app-owned types; Android uses `mpv-android` directly. Do not expose MediaMP through common APIs or add it to Android/iOS dependencies.
 
 - The player extraction follows the existing module-local Gradle configuration and pinned catalog. Convention-plugin and Compose kit guard adoption are separate work, keeping this extraction scoped to playback rather than migrating the build system.
+- Plugins are Android-only and use AIDL. Plugin authors and EmbyEx use the Kotlin API in `app.deference.embyex.plugin.sdk`. The AIDL wire types are split by kind into `service`, `callback`, `request`, `model` and `enums` packages, and carry a `Parcel` suffix. iOS and JVM source sets are not compiled or tested for plugin work until the user asks.
 - New or changed UI components used by both `:player` and `:shared` belong in `:coreui`. Apply this incrementally within the current task; do not migrate unrelated components. Desktop player options use `:coreui`'s `DropDown` instead of bottom sheets.

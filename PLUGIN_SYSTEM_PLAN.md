@@ -1,0 +1,315 @@
+# EmbyEx plugin system (Android, AIDL): implementation plan
+
+## Context
+
+EmbyEx only talks to Emby today. The goal is to let separately installed plugin APKs connect EmbyEx to other media servers (Jellyfin, Plex, …). Each plugin is a small Android app that exposes an AIDL bound service. EmbyEx finds it, binds to it, and gets the same features it has with Emby: browsing, playback, progress, favorites, downloads, offline playback and sync, and Home layout sync.
+
+Decisions you made:
+- **Third-party ready.** Anyone may write a plugin, so EmbyEx must treat plugin code and data as untrusted.
+- **Plugin-owned sign-in.** EmbyEx launches a setup screen inside the plugin. Credentials never leave the plugin.
+- **Full parity.** Plugin accounts get everything an Emby account has, downloads and offline included.
+- **No reference plugin yet.** This plan builds the host side and the SDK only.
+- **Android only.** Desktop and iOS show no plugin features.
+- **Verification is Android-only for now.** The iOS and JVM source sets are left untouched and are not compiled or tested in this work. The iOS build already fails on `AppUpdater.ios.kt`, which predates this work.
+
+Your in-progress work: `androidApp/src/main/aidl/app/deference/embcl/IPluginService.aidl` (the IDE template) and `aidl = true` in `androidApp/build.gradle.kts`. The plan moves AIDL into its own module (see Hurdle 1), so both are replaced there.
+
+Observation, not part of this change: the staged `applicationIdSuffix = ".dev"` line sits after the `offlineVerification` line, so it overrides `.offlinecheck`.
+
+---
+
+## Step 0: tooling (runs first after approval)
+
+| What | Why | How |
+|---|---|---|
+| **Google's official Android skills** (`android/skills`) | Security and quality skills that fit this work: *Android Intent security*, *Audit and fix permission security* (IPC components), *Audit R8 configuration*, *Audit and fix ANRs* (to catch binder calls on the main thread), *Set up Navigation 3* | `claude plugin marketplace add android/skills`, then `claude plugin install android-skills@android-skills`. If the CLI form fails, you run `/plugin marketplace add android/skills` and `/plugin install android-skills@android-skills`. They load in the next session. |
+| **klibs.io MCP** | AGENTS.md §5 requires klibs verification before adding a KMP dependency | `claude mcp add --transport http klibs https://api.klibs.io/mcp`. This plan adds no common dependency, so it is only a safeguard. |
+| **Already installed, will be used** | JetBrains `kotlin-agent-skills` 1.1.0 plus the kotlinlang MCP and the `kotlin-*` skills | Each checkpoint loads the matching skill: `kotlin-project-feature-implementation`, `kotlin-project-modularization`, `kotlin-platform-kmp-bridges`, `kotlin-data-kmp-data-layer`, `kotlin-ui-compose-multiplatform`, `kotlin-navigation-compose-multiplatform`, and `kotlin-kmp-code-review` after each checkpoint |
+| Android CLI | Optional, skipped | Android Studio already covers it, and its `curl … \| bash` binary installer does not run on NixOS without nix-ld or an FHS environment |
+
+No Android architecture skill exists in Google's set. The architecture rules come from AGENTS.md and the `kotlin-*` skills.
+
+---
+
+## What has to change: Emby is built into these places
+
+| Coupling | Where | Why it blocks plugins |
+|---|---|---|
+| Global `Session` holds only Emby state (URL, token, userId) and builds Emby URLs | `core/session/Session.kt` | No idea of a backend, and no plugin account |
+| The domain model builds Emby image URLs | `EmbyItem.imageUrl()` (`/Items/{id}/Images`), `EmbyPerson.kt` | Plugin items need absolute artwork URLs. `artwork` + `useServerArtwork=false` already provide that path. |
+| The image HttpClient adds `X-Emby-Token` to **every** request, and `urlInterceptor()` rewrites **every** host to the Emby server | `core/di/NetworkModule.kt` (`image_client`), `core/networking/KtorPlugins.kt` | Plugin images would be sent to the Emby host and would **leak the Emby token** to other origins |
+| The player hard-codes the auth header | `ui/screens/player/EmbyPlayerContent.kt:79` (`"X-Emby-Token"`) | Jellyfin and Plex use different headers |
+| The playback request carries Emby credentials | `EmbyPlaybackRequest(serverUrl, userId, accessToken)` | Plugin playback needs plugin-supplied headers and a session id |
+| Downloads assume an Emby URL plus a token | `DownloadConnection` (requires `accessToken`), `DownloadRequests.kt`, `EmbyDownloadSourceResolver`, `EmbyDownloadTransferEngine`, `EmbyDownloadAssetFetcher`, `EmbyOfflineSyncRemote`, `OfflineServerConnectorImpl` | No plugin path |
+| Home layout sync uses Emby DisplayPreferences | `data/repository/home/HomeLayoutRepositoryImpl.kt` | Has to become an optional plugin capability |
+| Sign-in uses Emby discovery and auth | `SignInViewModel`, `AuthRepoImpl`, `ServerFinderRepoImpl` | Plugins sign in their own way |
+
+What helps: every ViewModel already depends on the domain interfaces (`EmbyRepository`, `DownloadsRepo`, `HomeLayoutRepository`, `OfflineUiSession`). `EmbyRepositoryImpl` is already an offline decorator around a remote source. If routing is added under those interfaces, **ViewModels need almost no changes**.
+
+**Naming decision:** keep `EmbyItem` and `EmbyRepository` as the app's catalogue model and port in this work. Renaming them to `Media*` is mechanical and is a separate rename-only PR afterwards. Mixing it in would bury the real changes (AGENTS: avoid unrelated rewrites).
+
+---
+
+## Target architecture
+
+```
+UI (Compose, commonMain)     ViewModels inject the same domain ports as today (+ new PluginsViewModel)
+        │
+Domain (commonMain)          existing ports + NEW: AccountBackend, Plugin/PluginStatus, PluginCapability,
+        │                    PluginRepository; DownloadConnection becomes sealed (Emby | Plugin)
+        │
+Data (commonMain)            EmbyRepositoryImpl (offline decorator, unchanged role)
+                               └─ CatalogRouter : EmbyRepository   ← routes by the active account's backend
+                                    ├─ RemoteEmbyRepository        (Emby, unchanged)
+                                    └─ PluginCatalogRepository ──► PluginBackend (data-source interface, common types)
+                             Same pattern for downloads, sync, connection check, layout sync
+        │
+Data (androidMain)           AidlPluginBackend · PluginConnectionManager · AndroidPluginDiscovery
+        │                    AndroidPluginTrust · PluginParcelMapper / PluginInputValidator
+        │   Binder IPC (contract from :pluginsdk)
+        ▼
+Plugin APK (third party)     extends MediaPluginService (SDK) → talks to Jellyfin/Plex itself
+```
+
+Layer rules:
+- AIDL and `android.*` types appear only in `:pluginsdk` and `shared/src/androidMain`.
+- Domain and the common adapters stay pure Kotlin and testable on JVM.
+- JVM and iOS bind a "no plugins" implementation.
+
+---
+
+## The plugin contract: new `:pluginsdk` module
+
+**Why a new module:** third-party plugins must compile against the contract, so it has to ship as its own artifact. Also, the `com.android.kotlin.multiplatform.library` plugin used by `:shared` **cannot compile AIDL**. The module is a plain `com.android.library`; AGP 9's built-in Kotlin needs no extra plugin. Catalog additions: `android-library` plugin alias, and `kotlinx-coroutines-android` at the pinned `1.11.0` (Android-only; its version is verified on Maven Central).
+
+**Permanent names** (they become a public API, and renaming them later breaks every plugin):
+- Packages:
+  - AIDL wire types live under `app.deference.embyex.plugin`, split by kind into `service`, `callback`, `request`, `model` and `enums`.
+  - The Kotlin API lives in `app.deference.embyex.plugin.sdk`, with sub-packages `model`, `request`, `client` and `internal`.
+- Service action: `app.deference.embyex.plugin.action.MEDIA_SERVER`
+- Bind permission: `app.deference.embyex.permission.BIND_MEDIA_PLUGIN`
+- Meta-data keys: `…plugin.API_VERSION`, `…plugin.SETUP_ACTIVITY`
+
+**How a plugin declares itself:**
+```xml
+<service android:name=".JellyfinPluginService" android:exported="true"
+         android:permission="app.deference.embyex.permission.BIND_MEDIA_PLUGIN">
+  <intent-filter><action android:name="app.deference.embyex.plugin.action.MEDIA_SERVER"/></intent-filter>
+  <meta-data android:name="app.deference.embyex.plugin.API_VERSION" android:value="1"/>
+  <meta-data android:name="app.deference.embyex.plugin.SETUP_ACTIVITY" android:value=".SetupActivity"/>
+</service>
+```
+
+**What the host adds** to `shared/src/androidMain/AndroidManifest.xml`, so `androidApp`'s native config is untouched:
+- A `<permission … protectionLevel="signature">` plus `<uses-permission>`. Only an app signed like EmbyEx can hold it, so only EmbyEx can bind to plugins.
+- `<queries><intent><action android:name="…MEDIA_SERVER"/></intent></queries>`, for package visibility on Android 11+. No `QUERY_ALL_PACKAGES`.
+
+**AIDL surface (v1).** The rules are in `docs/agents/aidl-contract.md`.
+- `IMediaPlugin` is a **fully oneway** interface, so a slow plugin can never block EmbyEx.
+  - `getInfo` is oneway too, and the API version comes back inside `PluginInfoParcel`.
+  - The manifest `API_VERSION` lets EmbyEx filter plugins before binding.
+- **One request parcelable per data method.** Each starts with `requestId` and `accountId`, so new inputs become new fields rather than new methods.
+  - Example: `getItem(in ItemRequestParcel request, IItemCallback callback)`.
+  - `cancel(long requestId)`, `registerEvents(IPluginEvents)` and `unregisterEvents(IPluginEvents)` keep plain arguments.
+- `cancel(requestId)` makes coroutine cancellation work across processes.
+- Transaction codes are pinned and grouped, with gaps left for appending:
+  - `0–9` plugin: getInfo, registerEvents, unregisterEvents, cancel
+  - `10–19` account: verifyAccount, signOut, getServerInfo
+  - `20–29` catalogue: getLibraries, getSection, getChildren, search, getItem, setUserState (favorite / played / hide-from-resume)
+  - `30–39` playback: resolvePlayback (returns `PlaybackInfoParcel` with a `StreamTicketParcel`), reportPlayback
+  - `40–49` offline: resolveTransfer (media / subtitle / artwork, returns a ticket), getUserData, setUserData
+  - `50–59` optional: getHomeLayout, setHomeLayout (opaque string)
+- **Wire types** are structured parcelables and `@Backing(type="int")` enums declared in `.aidl`, all named with a `Parcel` suffix. They grow by appending fields and members.
+- `ErrorCodeParcel`: INTERNAL, AUTH_REQUIRED, NOT_FOUND, NETWORK, SERVER, UNSUPPORTED, RATE_LIMITED, WRONG_SERVER, ACCESS_DENIED, RESPONSE_TOO_LARGE, INVALID_REQUEST, TIMEOUT.
+- **Units:** times are in **milliseconds** on the wire (`…Ms`), and EmbyEx converts them to Emby ticks. Ids are opaque strings.
+- **Capabilities** (`PluginCapability`): the SDK supports every feature, but a plugin may not. The host hides unsupported actions instead of failing.
+- **Events** (`IPluginEvents`, oneway): `onChanged(accountId)` and `onAccountInvalid(accountId)`. They feed `EmbyRepository.changes` and auth expiry.
+
+**Kotlin API.** The AIDL stays hidden, the way openpgp-api, Shizuku and DashClock hide theirs. The rules are in `docs/agents/plugin-sdk.md`.
+- **Models and requests** are immutable data classes and sealed types in `sdk.model` and `sdk.request`.
+  - They use `Duration` and `Instant`, and `null` means unknown.
+  - Mappers in `sdk.internal` convert them to and from the wire.
+- **`MediaPluginService`** is the abstract `Service` plugins extend.
+  - It runs each request as a `suspend` function on a service-owned `SupervisorJob + Dispatchers.IO` scope.
+  - It handles `cancel`, maps exceptions to `PluginErrorParcel`, keeps a `RemoteCallbackList` of event listeners, and re-checks the caller with `checkCallingPermission`.
+- **Required methods are `protected abstract`**, so a plugin that leaves one out does not compile. These are catalogue browsing, `getItem`, `resolvePlayback` and `verifyAccount`.
+- **Optional methods are `protected open`, with a default body** that throws `PluginException(UNSUPPORTED)`. A plugin overrides only what its server can do, and lists those features in `capabilities`. See the next section for what EmbyEx does when a feature is missing.
+  ```kotlin
+  abstract class MediaPluginService : Service() {
+      protected abstract val capabilities: Set<PluginCapability>
+      protected abstract suspend fun getLibraries(request: LibrariesRequest): ItemPage                // required
+      protected open suspend fun getHomeLayout(request: HomeLayoutRequest): HomeLayout? = unsupported() // optional
+      protected open suspend fun setHomeLayout(request: SetHomeLayoutRequest): Unit = unsupported()
+  }
+  ```
+- **`MediaPluginClient`** (`sdk.client`) is what EmbyEx uses.
+  - It provides one suspend function per method, with request ids, cancellation and a per-call timeout (`TIMEOUT`).
+  - `events()` returns a `Flow`.
+  - It enforces the contract's structure. A malformed list entry is dropped; a malformed single result fails the call with `INTERNAL`.
+- `PluginSetup`: helpers for the setup Activity (`requestedAccountId`, `resultIntent`, `isStartedByHost`).
+- Consumer keep rules.
+- Developer docs in `docs/plugins/`. The README stays unchanged until a real plugin ships (AGENTS §12).
+
+---
+
+## Optional features: EmbyEx default, plugin override
+
+Not every server can do everything. Example: Emby stores the Home layout on the server (DisplayPreferences), and many servers have no equivalent. The rule for every optional feature:
+
+> **EmbyEx has a built-in default, usually saved in EmbyEx's local preferences. If the plugin declares the capability, its remote version is used on top of that.**
+
+The defaults live in **EmbyEx (the host), not in the plugin**, because:
+- Every plugin gets them without writing any code.
+- The data survives a plugin reinstall or uninstall.
+- Behavior is the same across plugins and works offline.
+- It matches how Emby's Home layout already works. `HomeLayoutRepositoryImpl` always saves to the local `home_layout:<server>:<user>` key first and then pushes to the server.
+
+How the defaults behave:
+- **Local is the source of truth for the screen.** When the plugin supports a feature, the remote copy is a mirror, using the existing pattern: save locally → mark pending → push.
+- **Conflicts** follow the existing `pending` rule. Unsent local changes win, otherwise the server's copy wins. So a plugin update that adds sync later uploads the local layout the first time.
+- **Plugin says it can, then says it can't.** If a plugin declares a capability but answers UNSUPPORTED at runtime, EmbyEx marks the capability missing for that connection and quietly uses the default.
+- **Host-local data is keyed by the namespaced plugin account** (checkpoint 6), so plugins never see one another's data.
+
+| Feature | Plugin override (capability) | EmbyEx default when the plugin lacks it | When |
+|---|---|---|---|
+| **Home layout** | `HOME_LAYOUT_SYNC`: getHomeLayout / setHomeLayout | Saved in EmbyEx's local preferences per account. The status reads **"Saved on this device"** | Checkpoint 3 |
+| Hide from Continue watching | `HIDE_FROM_RESUME` | A local hidden-items list per account, filtered out of the Continue watching section | Checkpoint 4 |
+| Up-next queue | none needed | EmbyEx builds the queue from the season's episodes, as `RemoteEmbyRepository.play()` already does for Emby | Checkpoint 4 |
+| Next-season opener | `ADJACENT_EPISODES` | EmbyEx walks the series' seasons and queues the first episode of the next one | Checkpoint 4 |
+| Server info screen | `SERVER_INFO` | Built from `PluginInfo` (plugin name and version) and the account's server and user names | Checkpoint 4 |
+| Favorites, watch progress / played | `FAVORITES`, `PROGRESS`, `PLAYED_STATE` | *Possible* as local lists or overlays, but **not recommended for v1**. Almost every server supports these natively, and a local copy would quietly never reach the server. Without the capability, these actions are hidden. | After v1 |
+| Search, downloads | `SEARCH`, `DOWNLOADS` | No sensible default, so the actions are hidden | — |
+
+---
+
+## Implementation checkpoints (each one is a reviewable PR)
+
+### 1. `:pluginsdk` and contract v1
+- `settings.gradle.kts` include; `pluginsdk/build.gradle.kts`; catalog aliases.
+- AIDL files split by kind, Kotlin models and requests, mappers, `MediaPluginService`, `MediaPluginClient`, `PluginSetup`, `consumer-rules.pro`.
+- Agent guides in `docs/agents/` (`aidl-contract.md`, `plugin-sdk.md`, `mvvm-architecture.md`), linked from AGENTS.md §13.
+- Move the staged `IPluginService.aidl` template out of `androidApp`, and remove `aidl = true` there.
+- `shared` androidMain gets `implementation(project(":pluginsdk"))`.
+
+### 2. Domain contracts and models (commonMain)
+- `domain/model/plugin/`: `PluginId` (value class), `Plugin` with `PluginStatus` (sealed: NeedsApproval, Approved, Incompatible, SignatureChanged, Unavailable), `PluginCapability`, `AccountBackend` (sealed: `Emby`, `Plugin(pluginId)`), `PluginSetupResult`.
+- `domain/repository/PluginRepository`: `observePlugins(): Flow<List<Plugin>>`, `approve`, `revoke`, `completeSetup`.
+- `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
+- `EmbyPlaybackRequest` gains `headers: Map<String, String>` and `backend: AccountBackend`. Emby credentials stay inside the Emby branch.
+
+### 3. Remove Emby coupling: refactor only, no behavior change for Emby
+- **`Session`:** persist `backend`, `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads a small injected `ActiveAccount` provider rather than the `Session` object directly.
+- **Routers** (`CatalogRouter`, plus routing for the download metadata source, `OfflineSyncRemote`, `OfflineServerConnector` and the layout remote). They start with only an Emby branch. `EmbyRepositoryImpl` wraps `CatalogRouter` instead of `RemoteEmbyRepository`.
+- **Player:** `EmbyPlayerContent.kt` passes `request.headers`. `RemoteEmbyRepository.play()` fills in `X-Emby-Token` there.
+- **Image client:** the Emby token header and the host rewrite apply only to Emby-origin URLs. Plugin artwork headers come from a per-origin policy registered by the active plugin account.
+  - ⚠ This changes `image_client` in `NetworkModule`. It is not the base engine (`clientEngine`), and approving this plan covers it.
+- **Downloads:** split each `Emby*` download class into a generic host part (HTTP transfer, Range/ETag resume, probe, file writes, all kept as-is) and a backend-specific request source.
+  - The Emby source is today's `DownloadRequests`.
+  - The plugin source is a fresh `StreamTicket` fetched on each attempt, because tickets expire. This matches the existing rule: "persist DownloadKey, rebuild against the current connection".
+- **Home layout:** move the only two Emby-specific functions in `HomeLayoutRepositoryImpl`, `fetch()` and `send()`, behind a `HomeLayoutRemote` port (`suspend fun fetch(): HomeLayoutPrefs?`, `suspend fun send(layout)`). The local store, pending flag, mutex and `synchronize()` stay as they are.
+  - Emby → `EmbyHomeLayoutRemote` (today's DisplayPreferences code, moved).
+  - Plugin with `HOME_LAYOUT_SYNC` → `PluginHomeLayoutRemote` (get/setHomeLayout; the opaque string is the `HomeLayoutCodec.encode` map as JSON).
+  - Plugin without it → no remote, so the layout is saved only in local preferences.
+  - Add `HomeLayoutSync.DeviceOnly` with the string "Saved on this device". Accounts that never sync then don't show the misleading "syncs when it can" (`home_edit_local_only`). Handle it in `SyncLine` (`HomeLayoutSettingsContent.kt`) with an exhaustive `when`.
+- After this checkpoint, run the full Emby regression (see Verification).
+
+### 4. Android plugin data layer (`shared/src/androidMain/.../data/plugin/`)
+- **`AndroidPluginDiscovery`:** `queryIntentServices(ACTION, GET_META_DATA)` and an API-version filter. A `callbackFlow` over PACKAGE_ADDED, REMOVED, REPLACED and CHANGED refreshes the list.
+- **`AndroidPluginTrust`:** pins the SHA-256 of the signing certificate when you approve a plugin. It uses `GET_SIGNING_CERTIFICATES` on API 28+ and `GET_SIGNATURES` on 24–27, because minSdk is 24. A changed certificate sets `SignatureChanged` and disables the plugin until you approve it again. Pins are stored in DataStore.
+- **`PluginConnectionManager`** (`@Single`): one `ServiceConnection` per plugin, created on the first call and released after an idle timeout. Its state is guarded by a `Mutex`. It handles `onServiceDisconnected`, `onBindingDied` (unbind, then rebind with backoff) and `onNullBinding` (mark the plugin broken), and links a `DeathRecipient`.
+- **`AidlPluginBackend : PluginBackend`:**
+  - Calls the SDK's `MediaPluginClient`. The client already handles request ids, cancellation, the per-call timeout, single delivery and structural validation: http(s) URLs only, CR/LF-free headers, and single-line non-blank ids.
+  - Maps `PluginException`, `RemoteException`, `DeadObjectException` and `SecurityException` to domain failures, and asks `PluginConnectionManager` to rebind after a dead binder.
+- **`PluginModelMapper` + `PluginTrustPolicy`** (EmbyEx-only policy on top of the SDK's checks):
+  - Caps strings, lists and page sizes.
+  - Sends artwork headers only to the account's declared `imageOrigins`.
+  - Maps `sdk.model` types to domain models: `ItemKind` to the Emby type strings the UI relies on (`isEpisode()` and others), and `Duration` to ticks.
+- **Koin:** `@Single(binds=[…])` in `PlatformPluginBackend.android.kt`, `.jvm.kt` and `.ios.kt`, the same pattern as `PlatformOfflineFileStore.*.kt`. JVM and iOS report no plugins.
+- Plugin branches are added to the routers from checkpoint 3.
+- `PluginCatalogRepository` applies the EmbyEx defaults from the table above whenever a capability is missing: local hidden-from-resume list, host-built up-next queue, next-season opener, and server info from `PluginInfo`. The local lists use DataStore keys scoped to the namespaced account, like `home_layout:`.
+
+### 5. UI (commonMain, MVVM per AGENTS §8)
+- **`ui/screens/plugins/`:** `PluginsScreen` (route), `PluginsScreenContent`, `PluginsViewModel`, `PluginsState`, `PluginsAction`, plus `components/PluginRow.kt` and `components/ApprovePluginDialog.kt`.
+  - The approve dialog shows the package name and certificate fingerprint.
+  - There are explicit states for no plugins, needs approval, incompatible, signature changed and unavailable.
+- **Settings entry:** `navigator.goTo(PluginsScreen)`, behind `internal expect val pluginsSupported: Boolean`, following `PlatformSettings.kt`.
+- **Sign-in:** "Sign in with a plugin" lists approved plugins. Actions are `SignInAction.SignInWithPlugin(id)` and `PluginSetupFinished(result)`.
+  - `expect fun rememberPluginSetupLauncher()` follows `rememberDownloadPermissionRequest`. Its Android actual uses `rememberLauncherForActivityResult` with an explicit intent to the plugin's setup Activity.
+- **Capability-gated actions:** menu entries such as hide-from-resume or download are hidden when the active plugin lacks the capability.
+- **Errors:** plugin missing, updating, or needs re-auth, each with Retry and "Open plugin". All strings go in `composeResources`.
+
+### 6. Offline parity for plugin accounts
+- **Account isolation:** the host stores a plugin's `serverId` as `plugin:<pluginId>:<serverId>`. A plugin can never address another account's downloads, and the `DownloadKey` shape stays the same.
+- **Room v1 → v2:** add `backend` (NOT NULL DEFAULT 'emby') and a nullable `pluginId` to `offline_accounts`. Export `schemas/…/2.json` and register the migration in `buildOfflineDatabase()`.
+- **Plugin paths:** source resolution, ticket-based media, subtitle and artwork transfer, and user-data read/write. User data maps to `EmbyUserData`, then to `JsonObject`, so the existing `PlaybackSyncJournal` format stays the same.
+- **Reconnection:** `verifyAccount` replaces the address probe for plugin accounts.
+- **Plugin uninstalled:** saved files stay playable locally, sync pauses, and a banner says why.
+- **WorkManager:** `DownloadWorker` binds through `PluginConnectionManager` with the application context. The foreground worker keeps the plugin process at a usable priority.
+
+### 7. Docs and wrap-up
+- `docs/plugins/`: contract reference, a manifest template, the security model, and the versioning policy.
+- Run `kotlin-kmp-code-review` and the Android security skills over the diff.
+
+---
+
+## Hurdles and how we handle them
+
+1. **AIDL cannot live in `:shared`.** The KMP Android library plugin does not compile AIDL. → A plain `com.android.library` `:pluginsdk`, consumed by `shared` androidMain. KMP-to-Android-library consumption has to be confirmed in checkpoint 1.
+2. **The contract is permanent.** AIDL descriptors embed the package name, and transaction codes must never change. → Pinned codes, methods only appended, the manifest `API_VERSION` so the host filters before binding (plus `apiVersion` in `getInfo`), and structured parcelables for growth. Confirmed in checkpoint 1: the generated code is minSdk-24 safe.
+3. **Binder size limit (~1 MB per process, smaller for oneway calls).** → Paged queries with a host-side page cap, lean listing parcels (people and streams only on `getItem`), and per-section Home calls (`homeSection` already exists).
+4. **Blocking binder calls cannot be cancelled and use up thread pools.** → Everything is async, oneway and callback-based, with `cancel(requestId)`. Host timeouts prevent hangs when a plugin never answers.
+5. **Plugin process lifecycle.** Crash, force-stop, update (process killed) and uninstall. → The connection manager rebinds with backoff, fails pending calls cleanly, a package receiver refreshes the list, and the UI shows a "plugin unavailable" state rather than empty or success results (AGENTS §6).
+6. **Untrusted plugin data.** → URL scheme allowlist, size caps, header sanitizing, plugin messages shown truncated, and host-side namespacing so a plugin cannot spoof other accounts.
+7. **Emby token leakage.** The image client attaches the Emby token everywhere today. → Scope it to the Emby origin (checkpoint 3). Make sure no Emby credentials ever reach a plugin or a plugin-supplied URL.
+8. **Tokens in logs.** Plex-style URLs carry tokens in the query, and the Coil logger and `Loggin` print URLs. → Redact query strings in log output and never log ticket headers (AGENTS §6).
+9. **Trust and signing.** Certificate pinning needs two code paths (API 24–27 and 28+). The bind permission is defined by EmbyEx: if debug (`.dev`) and release builds are **signed with different keys**, the second install fails with `INSTALL_FAILED_DUPLICATE_PERMISSION`. → Sign both with the same key, which the debug config already does when release signing exists, or uninstall one first.
+10. **`Session` is a global object with `runBlocking` reads.** → Make it backend-aware with minimal changes. New code depends on an injected provider, and `Session` is not rewritten.
+11. **Short-lived credentials.** Plugins hand out stream and download tickets that expire. → Never persist tickets; request a fresh one for each transfer attempt or resume.
+12. **Setup Activity round trip.** Launching an Activity from common Compose code, and the process dying during setup. → An `expect`/`actual` launcher. The result is applied through a ViewModel action, and the account counts only after `verifyAccount` succeeds.
+13. **Emby-specific assumptions in the UI.** Type strings, ticks and `HomeSectionId`. → `ItemKind` enum and millisecond fields on the wire, mapped at the data boundary only.
+14. **R8 in release** (`isMinifyEnabled`, `optimization.enable`). → SDK consumer keep rules for the AIDL and parcelable classes, plus the *Audit R8 configuration* skill.
+15. **No reference plugin.** The plugin path cannot be tested end to end in this work (see Verification).
+16. **Calling a method an older plugin doesn't have.** A `oneway` call to an unknown transaction is silently dropped, so the callback never comes and the host only finds out at the timeout. AIDL's generated `Default`/`setDefaultImpl()` fallback can't help either: it only applies to synchronous calls, and the network calls here are `oneway`. → EmbyEx never calls a method above the plugin's `apiVersion` or outside its declared capabilities, and uses its own default from the table above instead.
+
+---
+
+## Verification
+
+Commands, with real results reported. Anything that fails or is unavailable is reported as such.
+- `./gradlew :pluginsdk:assemble`
+- `./gradlew :shared:compileKotlinJvm`
+- `./gradlew :shared:allTests`
+- `./gradlew :shared:testAndroidHostTest`
+- `./gradlew :androidApp:assembleDebug`
+- `./gradlew :androidApp:testDebugUnitTest`
+- `./gradlew :desktopApp:test`
+- `./gradlew check`
+- If signing is available: `./gradlew :androidApp:assembleRelease`, to exercise R8.
+- iOS: `:shared:linkDebugFrameworkIosSimulatorArm64` needs macOS, so you will be asked to run it.
+- Room: `schemas/2.json` must be generated, and the migration must open an existing v1 database without losing data. Install the new build over the current one with saved downloads.
+
+Manual checks on Android:
+- **Emby regression, after checkpoints 3 and 6:**
+  - Sign in by discovery and manually.
+  - Home sections, libraries, search and details.
+  - Playback with resume, up-next, and progress reports.
+  - Favorite and played toggles.
+  - Image loading, including after a server address change.
+  - Download, pause, resume, offline playback, and sync after reconnecting.
+  - Local-files mode.
+  - Home layout sync: an Emby account still shows "Saved to your account". After you change the layout offline, it shows "Saved on this device · syncs when it can" and uploads after reconnecting.
+- **Plugin host with no plugin installed:** Settings → Plugins shows the empty state, sign-in shows no plugin entries, and desktop/iOS show no plugin UI.
+- **End-to-end plugin flows are not verifiable** until a plugin exists. No new tests will be written unless you ask (AGENTS §2). The first plugin you build is the real acceptance test of the contract.
+
+## Out of scope / follow-ups
+- Rename `EmbyItem`/`EmbyRepository` to neutral `Media*` names (separate rename-only PR).
+- Publish `:pluginsdk` (Maven Central or JitPack) once v1 is stable.
+- More than one active account at a time. The app keeps its single-account model.
+- Desktop/iOS plugin support (it would need a different mechanism than AIDL).
+
+## Sources
+- [Android skills repo](https://github.com/android/skills) · [Android skills overview](https://developer.android.com/tools/agents/android-skills) · [Browse skills](https://developer.android.com/tools/agents/android-skills/browse)
+- [AIDL guide](https://developer.android.com/develop/background-work/services/aidl) · [Bound services](https://developer.android.com/develop/background-work/services/bound-services)
+- [Package visibility: declaring queries](https://developer.android.com/training/package-visibility/declaring) · [Security tips](https://developer.android.com/privacy-and-security/security-tips)
+- [Android KMP library plugin (no AIDL support)](https://developer.android.com/kotlin/multiplatform/plugin)
+- [Android 17 behavior changes](https://developer.android.com/about/versions/17/behavior-changes-all)
