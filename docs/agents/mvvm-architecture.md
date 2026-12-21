@@ -88,6 +88,10 @@ Each screen has this set of files, matching existing screens such as `home` and 
 - **Errors and lifetime:**
   - Catch at the boundary and map to domain failures. Rethrow cancellation.
   - Work that must outlive a screen uses an injected application scope.
+- **Data-source interfaces stay in the data layer.** An interface that only repositories and other data classes call is `internal`, in the repository's own package. Examples are `HomeLayoutRemote` and `DownloadMediaRequests`. This way no ViewModel can bypass the repository. Existing ports in `domain/repository`, such as `OfflineSyncRemote`, stay where they are. The Koin compiler plugin accepts `internal` `@Single` classes; the build checked this on 2026-12-21.
+- **Adding a backend:** use branch by abstraction.
+  - First move the Emby-specific code behind an `internal` interface whose only implementation is the Emby code, with no behaviour change.
+  - Add the plugin implementation and the routing with the code that first creates a plugin account.
 
 ## Plugin feature map
 
@@ -111,6 +115,7 @@ Domain decisions confirmed with the user:
 
 - [Now in Android architecture learning journey](https://github.com/android/nowinandroid/blob/main/docs/ArchitectureLearningJourney.md): each repository has its own models, and repositories are the only access to app data.
 - [Domain modeling with value classes](https://sitharaj88.github.io/android-engineering-curriculum/docs/architecture/domain-modeling) and [type-safe unhappy paths](https://proandroiddev.com/considering-all-unhappy-paths-in-a-type-safe-way-in-modern-android-bc41e9aaa55): typed ids and sealed results. These are community articles, not official guidance.
+- [Branch by abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html): put an abstraction in front of the existing implementation, move callers to it, then add the new implementation.
 - [Recommendations for Android architecture](https://developer.android.com/topic/architecture/recommendations)
 - [UI layer](https://developer.android.com/topic/architecture/ui-layer)
 - [State holders and UI state](https://developer.android.com/topic/architecture/ui-layer/stateholders)

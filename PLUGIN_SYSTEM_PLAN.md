@@ -209,27 +209,28 @@ Additive only, with no change to existing code.
   - `AccountBackend` and the sealed `DownloadConnection`/`EmbyPlaybackRequest` changes move to checkpoint 3.
   - The domain `PluginCapability` arrives with the first code that gates on it (checkpoint 4).
 
-### 3. Remove Emby coupling: refactor only, no behavior change for Emby
-- **Domain types moved here from checkpoint 2.** Their shapes are decided together with the code that uses them:
-  - `AccountBackend` (sealed: `Emby`, `Plugin(pluginId, …)`).
-  - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
-  - `EmbyPlaybackRequest` gains stream headers and the backend. Emby credentials stay inside the Emby branch.
-- **`Session`:** persist `backend`, `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads a small injected `ActiveAccount` provider rather than the `Session` object directly.
-- **Routers** (`CatalogRouter`, plus routing for the download metadata source, `OfflineSyncRemote`, `OfflineServerConnector` and the layout remote). They start with only an Emby branch. `EmbyRepositoryImpl` wraps `CatalogRouter` instead of `RemoteEmbyRepository`.
-- **Player:** `EmbyPlayerContent.kt` passes `request.headers`. `RemoteEmbyRepository.play()` fills in `X-Emby-Token` there.
-- **Image client:** the Emby token header and the host rewrite apply only to Emby-origin URLs. Plugin artwork headers come from a per-origin policy registered by the active plugin account.
-  - ⚠ This changes `image_client` in `NetworkModule`. It is not the base engine (`clientEngine`), and approving this plan covers it.
-- **Downloads:** split each `Emby*` download class into a generic host part (HTTP transfer, Range/ETag resume, probe, file writes, all kept as-is) and a backend-specific request source.
-  - The Emby source is today's `DownloadRequests`.
-  - The plugin source is a fresh `StreamTicket` fetched on each attempt, because tickets expire. This matches the existing rule: "persist DownloadKey, rebuild against the current connection".
-- **Home layout:** move the only two Emby-specific functions in `HomeLayoutRepositoryImpl`, `fetch()` and `send()`, behind a `HomeLayoutRemote` port (`suspend fun fetch(): HomeLayoutPrefs?`, `suspend fun send(layout)`). The local store, pending flag, mutex and `synchronize()` stay as they are.
-  - Emby → `EmbyHomeLayoutRemote` (today's DisplayPreferences code, moved).
-  - Plugin with `HOME_LAYOUT_SYNC` → `PluginHomeLayoutRemote` (get/setHomeLayout; the opaque string is the `HomeLayoutCodec.encode` map as JSON).
-  - Plugin without it → no remote, so the layout is saved only in local preferences.
-  - Add `HomeLayoutSync.DeviceOnly` with the string "Saved on this device". Accounts that never sync then don't show the misleading "syncs when it can" (`home_edit_local_only`). Handle it in `SyncLine` (`HomeLayoutSettingsContent.kt`) with an exhaustive `when`.
-- After this checkpoint, run the full Emby regression (see Verification).
+### 3. Remove Emby coupling: refactor only, no behavior change for Emby (done)
+Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstraction.html), each Emby-specific piece moved behind an `internal` data-layer interface whose only implementation is today's Emby code:
+- **Home layout:** `HomeLayoutRemote` (`fetch()`, `send(layout)`), implemented by `EmbyHomeLayoutRemote` with the DisplayPreferences code moved unchanged. `HomeLayoutRepositoryImpl` keeps the local store, pending flag, mutex and `synchronize()`.
+- **Player:** `EmbyPlaybackRequest.streamHeaders`, filled by `RemoteEmbyRepository.play()`. `EmbyPlayerContent` passes it on and no longer knows Emby's header name. `serverUrl`, `userId` and `accessToken` stay for Emby progress reports until checkpoint 4.
+- **Downloads:** `DownloadMediaRequests` (`suspend fun media(connection, key)`), implemented by `EmbyDownloadMediaRequests` over `DownloadRequests.media`. `EmbyDownloadTransferEngine` calls it once per attempt. `EmbyDownloadSourceResolver` stays Emby-only, and plugins get their own resolver.
+- **Separate fix:** `HomeLayoutSync.DeviceOnly` ("Saved on this device") is shown in Local files mode, where the layout never syncs.
+- Run the Emby regression for Home layout sync, playback and downloads after this checkpoint (see Verification).
 
-### 4. Android plugin data layer (`shared/src/androidMain/.../data/plugin/`)
+### 4. Plugin accounts and the Android plugin data layer (`shared/src/androidMain/.../data/plugin/`)
+**Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
+- `AccountBackend` (sealed: `Emby`, `Plugin(pluginId, …)`).
+- `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
+- `EmbyPlaybackRequest` gains the backend, and the Emby credentials move into the Emby branch.
+- **`Session`:** persist `backend`, `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads a small injected `ActiveAccount` provider rather than the `Session` object directly.
+- **Routing:** `CatalogRouter : EmbyRepository` (which `EmbyRepositoryImpl` wraps instead of `RemoteEmbyRepository`), and backend selection for `HomeLayoutRemote`, `DownloadMediaRequests`, `DownloadSourceResolver`, `OfflineSyncRemote` and `OfflineServerConnector`.
+  - Plugin with `HOME_LAYOUT_SYNC` → `PluginHomeLayoutRemote` (get/setHomeLayout; the opaque string is the `HomeLayoutCodec.encode` map as JSON).
+  - Plugin without it → no remote, so the layout stays in local preferences and shows `DeviceOnly`.
+  - The plugin `DownloadMediaRequests` fetches a fresh `StreamTicket` for each attempt, because tickets expire.
+- **Image client:** the Emby token header and the host rewrite apply only while an Emby account is active. Plugin artwork headers come from a per-origin policy registered by the active plugin account.
+  - ⚠ This changes `image_client` in `NetworkModule`. It is not the base engine (`clientEngine`), and approving this plan covers it.
+
+**Android data layer:**
 - **`AndroidPluginDiscovery`:** `queryIntentServices(ACTION, GET_META_DATA)` and an API-version filter. A `callbackFlow` over PACKAGE_ADDED, REMOVED, REPLACED and CHANGED refreshes the list.
 - **`AndroidPluginTrust`:** pins the SHA-256 of the signing certificate when you approve a plugin. It uses `GET_SIGNING_CERTIFICATES` on API 28+ and `GET_SIGNATURES` on 24–27, because minSdk is 24. A changed certificate sets `SignatureChanged` and disables the plugin until you approve it again. Pins are stored in DataStore.
 - **`PluginConnectionManager`** (`@Single`): one `ServiceConnection` per plugin, created on the first call and released after an idle timeout. Its state is guarded by a `Mutex`. It handles `onServiceDisconnected`, `onBindingDied` (unbind, then rebind with backoff) and `onNullBinding` (mark the plugin broken), and links a `DeathRecipient`.
@@ -241,7 +242,6 @@ Additive only, with no change to existing code.
   - Sends artwork headers only to the account's declared `imageOrigins`.
   - Maps `sdk.model` types to domain models: `ItemKind` to the Emby type strings the UI relies on (`isEpisode()` and others), and `Duration` to ticks.
 - **Koin:** `@Single(binds=[…])` in `PlatformPluginBackend.android.kt`, `.jvm.kt` and `.ios.kt`, the same pattern as `PlatformOfflineFileStore.*.kt`. JVM and iOS report no plugins.
-- Plugin branches are added to the routers from checkpoint 3.
 - `PluginCatalogRepository` applies the EmbyEx defaults from the table above whenever a capability is missing: local hidden-from-resume list, host-built up-next queue, next-season opener, and server info from `PluginInfo`. The local lists use DataStore keys scoped to the namespaced account, like `home_layout:`.
 
 ### 5. UI (commonMain, MVVM per AGENTS §8)
