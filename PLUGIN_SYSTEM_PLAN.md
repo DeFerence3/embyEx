@@ -55,7 +55,7 @@ What helps: every ViewModel already depends on the domain interfaces (`EmbyRepos
 ```
 UI (Compose, commonMain)     ViewModels inject the same domain ports as today (+ new PluginsViewModel)
         │
-Domain (commonMain)          existing ports + NEW: AccountBackend, Plugin/PluginStatus, PluginCapability,
+Domain (commonMain)          existing ports + NEW: Plugin/PluginStatus, PluginCapability,
         │                    PluginRepository; DownloadConnection becomes sealed (Emby | Plugin)
         │
 Data (commonMain)            EmbyRepositoryImpl (offline decorator, unchanged role)
@@ -228,16 +228,15 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - `PluginBackend` (common, `internal`) is the one platform-bound data source: `AidlPluginBackend` on Android, `NoPluginBackend` on JVM and iOS (your choice: stubs). `PluginRepositoryImpl` is common, and writes the account through the narrow `PluginAccountSession` port.
    - Revoking the plugin of the active account also signs out (your choice).
    - Reconnection: `OfflineServerConnector` now takes only `DownloadConnection.Emby?`, because only Emby accounts have an address. `OfflineReconnection` verifies plugin accounts through `PluginServerConnector`, which moves checkpoint 6's reconnection item here.
-   - `AccountBackend` and the `ActiveAccount` provider are not added yet. Their first user is routing in step 4, so their shape will be confirmed with you then.
+   - Confirmed with you: routing reads the sealed connection (`DownloadEnvironment.connection`), which already says Emby or Plugin and carries the plugin and account ids. There is no `AccountBackend` type and no `ActiveAccount` provider. `DownloadConnection` is renamed to `AccountConnection` in the rename-only follow-up.
    - Not reachable from the UI until checkpoint 5, so Emby behaviour is unchanged.
 4. Catalogue: `PluginCatalogRepository`, mapping and caps, `CatalogRouter`, the EmbyEx defaults.
 5. Playback and progress, Home layout routing, image client scoping.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
-- `AccountBackend` (sealed: `Emby`, `Plugin(pluginId, …)`).
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
-- `EmbyPlaybackRequest` gains the backend, and the Emby credentials move into the Emby branch.
-- **`Session`:** persist `backend`, `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads a small injected `ActiveAccount` provider rather than the `Session` object directly.
+- `EmbyPlaybackRequest` carries the account connection, and the Emby credentials move into the Emby branch.
+- **`Session`:** persist `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads the connection through `DownloadEnvironment`, not the `Session` object.
 - **Routing:** `CatalogRouter : EmbyRepository` (which `EmbyRepositoryImpl` wraps instead of `RemoteEmbyRepository`), and backend selection for `HomeLayoutRemote`, `DownloadMediaRequests`, `DownloadSourceResolver`, `OfflineSyncRemote` and `OfflineServerConnector`.
   - Plugin with `HOME_LAYOUT_SYNC` → `PluginHomeLayoutRemote` (get/setHomeLayout; the opaque string is the `HomeLayoutCodec.encode` map as JSON).
   - Plugin without it → no remote, so the layout stays in local preferences and shows `DeviceOnly`.
@@ -334,7 +333,7 @@ Manual checks on Android:
 - **End-to-end plugin flows are not verifiable** until a plugin exists. No new tests will be written unless you ask (AGENTS §2). The first plugin you build is the real acceptance test of the contract.
 
 ## Out of scope / follow-ups
-- Rename `EmbyItem`/`EmbyRepository` to neutral `Media*` names (separate rename-only PR).
+- Rename `EmbyItem`/`EmbyRepository` to neutral `Media*` names, and `DownloadConnection` to `AccountConnection` (separate rename-only PR).
 - Publish `:pluginsdk` (Maven Central or JitPack) once v1 is stable.
 - More than one active account at a time. The app keeps its single-account model.
 - Desktop/iOS plugin support (it would need a different mechanism than AIDL).
