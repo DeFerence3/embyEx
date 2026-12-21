@@ -45,6 +45,11 @@ internal class AndroidPluginDiscovery(
         .map { query() }
         .flowOn(ioDispatcher)
 
+    /** [id] as installed right now, or null when it isn't installed or declares no plugin service. */
+    suspend fun find(id: PluginId): InstalledPlugin? = withContext(ioDispatcher) {
+        query(packageName = id.packageName).singleOrNull()
+    }
+
     /**
      * True when [id] is installed and signed with [certificateSha256]. On API 28+
      * this follows Android's signing history, so a plugin whose key was rotated
@@ -90,7 +95,8 @@ internal class AndroidPluginDiscovery(
         awaitClose { appContext.unregisterReceiver(receiver) }
     }
 
-    private fun query(): List<InstalledPlugin> = queryServices()
+    /** All plugin apps, or only [packageName] when given. */
+    private fun query(packageName: String? = null): List<InstalledPlugin> = queryServices(packageName = packageName)
         .mapNotNull { it.serviceInfo }
         .filter { it.exported }
         .groupBy { it.packageName }
@@ -103,8 +109,8 @@ internal class AndroidPluginDiscovery(
         .sortedBy { it.name.lowercase() }
 
     @Suppress("DEPRECATION")
-    private fun queryServices(): List<ResolveInfo> {
-        val intent = Intent(PluginContract.ACTION_MEDIA_SERVER)
+    private fun queryServices(packageName: String?): List<ResolveInfo> {
+        val intent = Intent(PluginContract.ACTION_MEDIA_SERVER).setPackage(packageName)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.queryIntentServices(
                 intent,
