@@ -24,9 +24,14 @@ internal class HostVerifier(
 ) {
     private val digests: List<ByteArray> = certificates.map { sha256FromHex(value = it) }
 
-    /** True when the app with [uid] is signed with a trusted certificate. */
+    /**
+     * True when the app with [uid] is signed with a trusted certificate. The
+     * plugin's own UID is never trusted: outside a binder call `getCallingUid()`
+     * returns it, and the check must fail closed there.
+     */
     fun isTrusted(uid: Int): Boolean =
-        digests.any { isSignedWith(uid = uid, digest = it) } || isSameSigner(uid = uid)
+        uid != Process.myUid() &&
+            (digests.any { isSignedWith(uid = uid, digest = it) } || isSameSigner(uid = uid))
 
     private fun isSameSigner(uid: Int): Boolean =
         trustSameSigner && packageManager.checkSignatures(Process.myUid(), uid) == PackageManager.SIGNATURE_MATCH
