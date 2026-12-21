@@ -349,7 +349,7 @@ fun SettingsContent(
 private fun serverDetails(info: ServerInfo?) = buildList {
 	add("Server name" to (info?.serverName?.takeIf { it.isNotBlank() } ?: Session.serverName))
 	addDetail("Version", info?.version)
-	addDetail("Operating system", info?.operatingSystemDisplayName?.takeIf { it.isNotBlank() } ?: info?.operatingSystem)
+	addDetail("Operating system", info?.operatingSystem)
 	addDetail("Package", info?.packageName)
 	addDetail("Library monitoring supported", info?.supportsLibraryMonitor?.yesNo())
 }
@@ -357,9 +357,9 @@ private fun serverDetails(info: ServerInfo?) = buildList {
 private fun connectionDetails(info: ServerInfo?) = buildList {
 	add("Server address" to Session.serverUrl)
 	add("Protocol" to if (Session.serverUrl.startsWith("https://", ignoreCase = true)) "HTTPS" else "HTTP")
-	addDetail("Local addresses", (info?.localAddresses.orEmpty() + listOfNotNull(info?.localAddress)).filter { it.isNotBlank() }.distinct().joinToString("\n"))
-	addDetail("Remote addresses", (info?.remoteAddresses.orEmpty() + listOfNotNull(info?.wanAddress)).filter { it.isNotBlank() }.distinct().joinToString("\n"))
-	addDetail("HTTP port", info?.httpPort?.takeIf { it > 0 }?.toString())
+	addDetail("Local addresses", info?.localAddresses.orEmpty().joinToString("\n"))
+	addDetail("Remote addresses", info?.remoteAddresses.orEmpty().joinToString("\n"))
+	addDetail("HTTP port", info?.httpPort?.toString())
 }
 
 

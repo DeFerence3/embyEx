@@ -9,10 +9,11 @@ import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.EmbyItemsResult
 import app.deference.embycl.domain.model.EmbyPlaybackEvent
 import app.deference.embycl.domain.model.EmbyPlaybackItem
-import app.deference.embycl.domain.model.EmbyPlaybackReport
+import app.deference.embycl.data.remote.emby.EmbyModelMapper
+import app.deference.embycl.data.remote.emby.EmbyPlaybackReport
+import app.deference.embycl.data.remote.emby.EmbySystemInfo
 import app.deference.embycl.domain.model.EmbyPlaybackRequest
 import app.deference.embycl.domain.model.ServerDetails
-import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
@@ -58,7 +59,10 @@ class RemoteEmbyRepository(
 		if (!response.status.isSuccess()) {
 			throw kotlinx.io.IOException("Could not load server information (HTTP ${response.status.value}).")
 		}
-		return ServerDetails(response.body<ServerInfo>(), isLimited)
+		return ServerDetails(
+			info = EmbyModelMapper.serverInfo(info = response.body<EmbySystemInfo>()),
+			isLimited = isLimited,
+		)
 	}
 	
 	override suspend fun home(layout: HomeLayoutPrefs): EmbyHome = supervisorScope {

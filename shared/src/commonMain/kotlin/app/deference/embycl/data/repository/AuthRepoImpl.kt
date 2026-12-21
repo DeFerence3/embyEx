@@ -3,8 +3,8 @@ package app.deference.embycl.data.repository
 import app.deference.embycl.core.networking.DataState
 import app.deference.embycl.core.networking.dontIntercept
 import app.deference.embycl.core.utils.NetworkUtils.safeDataState
-import app.deference.embycl.domain.model.AuthenticateRequest
-import app.deference.embycl.domain.model.AuthenticateUserRequest
+import app.deference.embycl.data.remote.emby.AuthenticateRequest
+import app.deference.embycl.data.remote.emby.AuthenticateUserRequest
 import app.deference.embycl.domain.model.AuthenticationResult
 import app.deference.embycl.domain.model.EmbyServerDiscovery
 import app.deference.embycl.domain.model.EmbyUser

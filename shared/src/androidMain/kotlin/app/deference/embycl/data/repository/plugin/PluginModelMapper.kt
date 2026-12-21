@@ -145,15 +145,19 @@ internal object PluginModelMapper {
     fun serverInfo(summary: ServerSummary): ServerInfo = ServerInfo(
         serverName = PluginTrustPolicy.displayText(value = summary.name),
         version = PluginTrustPolicy.displayText(value = summary.version),
-        operatingSystemDisplayName = PluginTrustPolicy.displayText(value = summary.operatingSystem),
+        operatingSystem = PluginTrustPolicy.displayText(value = summary.operatingSystem),
         packageName = PluginTrustPolicy.displayText(value = summary.productName),
-        localAddress = PluginTrustPolicy.displayText(
-            value = summary.localAddress,
-            maxLength = PluginTrustPolicy.MAX_TITLE_LENGTH,
+        localAddresses = listOfNotNull(
+            PluginTrustPolicy.displayText(
+                value = summary.localAddress,
+                maxLength = PluginTrustPolicy.MAX_TITLE_LENGTH,
+            ),
         ),
-        wanAddress = PluginTrustPolicy.displayText(
-            value = summary.remoteAddress,
-            maxLength = PluginTrustPolicy.MAX_TITLE_LENGTH,
+        remoteAddresses = listOfNotNull(
+            PluginTrustPolicy.displayText(
+                value = summary.remoteAddress,
+                maxLength = PluginTrustPolicy.MAX_TITLE_LENGTH,
+            ),
         ),
     )
 

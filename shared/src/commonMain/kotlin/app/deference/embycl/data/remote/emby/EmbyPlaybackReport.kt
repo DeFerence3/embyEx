@@ -1,10 +1,10 @@
-package app.deference.embycl.domain.model
+package app.deference.embycl.data.remote.emby
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class EmbyPlaybackReport(
+internal data class EmbyPlaybackReport(
 	@SerialName("ItemId")
 	val itemId: String,
 	@SerialName("PositionTicks")
