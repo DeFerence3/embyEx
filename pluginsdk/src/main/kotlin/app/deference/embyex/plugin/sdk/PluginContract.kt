@@ -17,6 +17,14 @@ public object PluginContract {
     /** Signature permission defined by EmbyEx. The plugin service requires it, so only EmbyEx can bind. */
     public const val PERMISSION_BIND: String = "app.deference.embyex.permission.BIND_MEDIA_PLUGIN"
 
+    /**
+     * SHA-256 digests, as lowercase hex, of the certificates that sign published
+     * EmbyEx builds. By default [MediaPluginService] answers only apps signed with one of them.
+     */
+    public val EMBYEX_CERTIFICATES_SHA256: Set<String> = setOf(
+        "ca3e72daf693863e93809b4061d100752f4486efef7c87f15da08ec2aef2a36b",
+    )
+
     /** Service meta-data: the contract version as an integer. */
     public const val META_API_VERSION: String = "app.deference.embyex.plugin.API_VERSION"
 

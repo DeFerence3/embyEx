@@ -101,7 +101,13 @@ The SDK enforces only the contract's structure. EmbyEx owns trust decisions.
   - Their KDoc names the `PluginCapability` that enables them.
 - Each binder method:
   1. Builds the reply from the callback, and ignores the call if the callback is null.
-  2. Calls `handle`, which checks `checkCallingPermission` and captures `Binder.getCallingUid()` on the binder thread.
+  2. Calls `handle`, which checks `isHost()` and captures `Binder.getCallingUid()` on the binder thread.
+- **Caller check (`isHost()`):** the caller must hold `PERMISSION_BIND` and pass `HostVerifier`. `HostVerifier` requires the caller's UID to be signed with a digest in `trustedHostCertificates`, or with the plugin's own key when `trustSameSignerHost` is set.
+  - API 28+ uses `hasSigningCertificate(uid, digest, CERT_INPUT_SHA256)`, which includes signing history. API 24–27 compares SHA-256 digests of `GET_SIGNATURES`.
+  - `onBind` builds the verifier, so a malformed digest fails at bind time instead of on every call.
+  - A permission check alone is unsafe: an app installed before EmbyEx can squat the permission name.
+  - Oneway calls carry no caller PID, but libbinder sets the calling UID from the transaction's `sender_euid` for every transaction. UID checks therefore work for oneway calls; this comes from reading the AOSP code, not from documentation.
+  - EmbyEx is visible to the plugin because it binds the service, so the lookups work under package visibility.
   3. Parses the request, then launches the work.
 - **Work scope:** work runs in `SupervisorJob() + Dispatchers.IO`, cancelled in `onDestroy`.
   - Requests are keyed by caller uid plus `requestId`.
@@ -156,3 +162,7 @@ The SDK enforces only the contract's structure. EmbyEx owns trust decisions.
 - [openpgp-api](https://github.com/open-keychain/openpgp-api): AIDL wrapped by `OpenPgpApi` and `OpenPgpServiceConnection`.
 - [DashClock API](https://github.com/romannurik/dashclock): authors extend `DashClockExtension`, and host plumbing sits in `host`/`internal` packages.
 - [Android bound services](https://developer.android.com/develop/background-work/services/bound-services) and the [AIDL guide](https://developer.android.com/develop/background-work/services/aidl).
+- [Custom permissions risks](https://developer.android.com/privacy-and-security/risks/custom-permissions): permission squatting, and checking the caller's signing certificate.
+- [Package visibility: automatically visible apps](https://developer.android.com/training/package-visibility/automatic): an app that binds to your service is visible to you.
+- [`PackageManager.hasSigningCertificate`](https://developer.android.com/reference/android/content/pm/PackageManager#hasSigningCertificate(int,%20byte[],%20int)) and [`Binder.getCallingPid`](https://developer.android.com/reference/android/os/Binder#getCallingPid()) (no PID for oneway calls).
+- [libbinder `IPCThreadState.cpp`](https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/libs/binder/IPCThreadState.cpp): `mCallingUid = tr.sender_euid` for each incoming transaction.

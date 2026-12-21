@@ -127,7 +127,10 @@ EmbyEx builds the up-next queue itself, from the season's episodes.
 
 ## Security
 
-- **Binding is permission-guarded.** Only EmbyEx can bind to a plugin, and `MediaPluginService` checks the caller's permission again on every call.
+- **Only EmbyEx gets answers.** On every call, `MediaPluginService` checks that the caller holds the bind permission and is signed with EmbyEx's release certificate (`PluginContract.EMBYEX_CERTIFICATES_SHA256`).
+  - The permission alone is not enough. An app installed before EmbyEx can declare the same permission name with weaker protection ("permission squatting").
+  - To test with a debug EmbyEx signed with your own key, set `trustSameSignerHost = true` and sign the plugin with that key. Turn it off in published builds.
+  - `trustedHostCertificates` replaces the pinned list; a malformed digest makes binding fail.
 - **The user approves each plugin.** EmbyEx shows the plugin's package name and signing-certificate fingerprint, and pins that certificate. An update signed with a different key is disabled until the user approves it again.
 - **EmbyEx treats plugin data as untrusted.** Beyond the checks above, it caps sizes. It also scopes each plugin's server and user ids to that plugin, so a plugin cannot reach another account's downloads or settings.
 - **Secrets stay out of logs.** `Header`, `StreamTicket`, `ArtworkRef`, `Person` and `AccountInfo` hide URLs and header values in `toString()`.

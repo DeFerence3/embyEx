@@ -34,6 +34,7 @@ import app.deference.embyex.plugin.request.TransferRequestParcel
 import app.deference.embyex.plugin.request.UserDataRequestParcel
 import app.deference.embyex.plugin.request.UserStateRequestParcel
 import app.deference.embyex.plugin.request.VerifyAccountRequestParcel
+import app.deference.embyex.plugin.sdk.internal.HostVerifier
 import app.deference.embyex.plugin.sdk.internal.PluginRequests
 import app.deference.embyex.plugin.sdk.internal.Reply
 import app.deference.embyex.plugin.sdk.internal.RequestKey
@@ -97,6 +98,10 @@ public abstract class MediaPluginService : Service() {
     private val listeners = RemoteCallbackList<IPluginEvents>()
     private val binder = PluginBinder()
 
+    /** Set in [onBind], which runs before EmbyEx holds the binder, so every call sees it. */
+    @Volatile
+    private var hostVerifier: HostVerifier? = null
+
     /** The name EmbyEx shows for this plugin. */
     protected abstract val displayName: String
 
@@ -105,6 +110,18 @@ public abstract class MediaPluginService : Service() {
 
     /** The version EmbyEx shows next to [displayName]. */
     protected open val versionName: String? = null
+
+    /**
+     * SHA-256 digests of the signing certificates of the EmbyEx builds this plugin
+     * answers, as hex with or without colons. A malformed entry makes binding fail.
+     */
+    protected open val trustedHostCertificates: Set<String> = PluginContract.EMBYEX_CERTIFICATES_SHA256
+
+    /**
+     * Also answer an EmbyEx build signed with this plugin's own key, for example
+     * when one developer builds both apps with the same debug key. Off by default.
+     */
+    protected open val trustSameSignerHost: Boolean = false
 
     /** Checks the account still works and describes it. */
     protected abstract suspend fun verifyAccount(request: VerifyAccountRequest): AccountState
@@ -170,7 +187,14 @@ public abstract class MediaPluginService : Service() {
         broadcast { it.onAccountInvalid(accountId) }
     }
 
-    final override fun onBind(intent: Intent?): IBinder = binder
+    final override fun onBind(intent: Intent?): IBinder {
+        hostVerifier = HostVerifier(
+            packageManager = packageManager,
+            certificates = trustedHostCertificates,
+            trustSameSigner = trustSameSignerHost,
+        )
+        return binder
+    }
 
     override fun onDestroy() {
         scope.cancel()
@@ -202,9 +226,15 @@ public abstract class MediaPluginService : Service() {
         capabilities = capabilities,
     )
 
-    /** Must run on the binder thread of the incoming call. */
-    private fun isHost(): Boolean =
-        checkCallingPermission(PluginContract.PERMISSION_BIND) == PackageManager.PERMISSION_GRANTED
+    /**
+     * True when the caller holds the bind permission and is signed with a trusted
+     * certificate. Must run on the binder thread of the incoming call.
+     */
+    private fun isHost(): Boolean {
+        val verifier = hostVerifier ?: return false
+        return checkCallingPermission(PluginContract.PERMISSION_BIND) == PackageManager.PERMISSION_GRANTED &&
+            verifier.isTrusted(uid = Binder.getCallingUid())
+    }
 
     /** Must run on the binder thread of the incoming call. */
     private fun <R, T> handle(
