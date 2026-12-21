@@ -91,6 +91,15 @@ Each screen has this set of files, matching existing screens such as `home` and 
 
 ## Plugin feature map
 
+Domain decisions confirmed with the user:
+- **Package layout:** plugin domain models live in `domain/model/plugin/`, following the existing per-area packages such as `download` and `home`. `PluginRepository` lives in `domain/repository/`.
+- **Identity:** `PluginId` is a value class holding the plugin app's package name, which allows one plugin per app. It is stored with accounts and downloads, so it never changes.
+- **Results:** expected outcomes are sealed types (`PluginApprovalResult`, `PluginSignInResult`), not `DataState` strings. ViewModels map each case to a localized message with an exhaustive `when`.
+- **Approval:** approving pins only the certificate fingerprint the user was shown. If the installed key changed in the meantime, the result is `CertificateChanged` and nothing is pinned.
+- **Status:** `PluginStatus` covers trust and installation only. Connection failures of a running plugin surface as call errors, never as a status.
+- **No speculative types:** types like `AccountBackend` and the domain `PluginCapability` are added with the first code that uses them.
+- **Activity results stay in the UI:** the sign-in screen's result is an Activity result, so its type belongs to the UI layer, not the domain.
+
 - **UI:** `PluginsScreen` (route), `PluginsScreenContent`, `PluginsViewModel`, `PluginsState` and `PluginsAction` in `ui/screens/plugins/`, plus `components/` for rows and the approval dialog.
 - **Repository:** `PluginsViewModel` depends on the domain `PluginRepository`.
   - Its Android implementation combines discovery and trust data sources in `androidMain`.
@@ -100,6 +109,8 @@ Each screen has this set of files, matching existing screens such as `home` and 
 
 ## Sources
 
+- [Now in Android architecture learning journey](https://github.com/android/nowinandroid/blob/main/docs/ArchitectureLearningJourney.md): each repository has its own models, and repositories are the only access to app data.
+- [Domain modeling with value classes](https://sitharaj88.github.io/android-engineering-curriculum/docs/architecture/domain-modeling) and [type-safe unhappy paths](https://proandroiddev.com/considering-all-unhappy-paths-in-a-type-safe-way-in-modern-android-bc41e9aaa55): typed ids and sealed results. These are community articles, not official guidance.
 - [Recommendations for Android architecture](https://developer.android.com/topic/architecture/recommendations)
 - [UI layer](https://developer.android.com/topic/architecture/ui-layer)
 - [State holders and UI state](https://developer.android.com/topic/architecture/ui-layer/stateholders)

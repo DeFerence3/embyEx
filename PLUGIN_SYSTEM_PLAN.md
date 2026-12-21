@@ -192,12 +192,28 @@ How the defaults behave:
 - `shared` androidMain gets `implementation(project(":pluginsdk"))`.
 
 ### 2. Domain contracts and models (commonMain)
-- `domain/model/plugin/`: `PluginId` (value class), `Plugin` with `PluginStatus` (sealed: NeedsApproval, Approved, Incompatible, SignatureChanged, Unavailable), `PluginCapability`, `AccountBackend` (sealed: `Emby`, `Plugin(pluginId)`), `PluginSetupResult`.
-- `domain/repository/PluginRepository`: `observePlugins(): Flow<List<Plugin>>`, `approve`, `revoke`, `completeSetup`.
-- `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
-- `EmbyPlaybackRequest` gains `headers: Map<String, String>` and `backend: AccountBackend`. Emby credentials stay inside the Emby branch.
+Additive only, with no change to existing code.
+- `domain/model/plugin/`:
+  - `PluginId`: a value class holding the app's package name. EmbyEx allows one plugin per app.
+  - `Plugin(id, name, versionName, certificateSha256, status)`.
+  - `PluginStatus` (sealed): NeedsApproval, Approved, Incompatible(`IncompatibleReason`), SignatureChanged, NotInstalled.
+  - `IncompatibleReason`: API_TOO_OLD, API_TOO_NEW, NO_SETUP_SCREEN, SEVERAL_SERVICES.
+  - `PluginApprovalResult` and `PluginSignInResult` (sealed).
+- `domain/repository/PluginRepository`:
+  - `plugins: Flow<List<Plugin>>`
+  - `approve(id, certificateSha256)`, which pins only the fingerprint the user was shown
+  - `revoke(id)`
+  - `signIn(id, accountId)`
+- Moved out of this checkpoint:
+  - `PluginSetupResult` is an Activity result, so it belongs to the UI (checkpoint 5).
+  - `AccountBackend` and the sealed `DownloadConnection`/`EmbyPlaybackRequest` changes move to checkpoint 3.
+  - The domain `PluginCapability` arrives with the first code that gates on it (checkpoint 4).
 
 ### 3. Remove Emby coupling: refactor only, no behavior change for Emby
+- **Domain types moved here from checkpoint 2.** Their shapes are decided together with the code that uses them:
+  - `AccountBackend` (sealed: `Emby`, `Plugin(pluginId, …)`).
+  - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
+  - `EmbyPlaybackRequest` gains stream headers and the backend. Emby credentials stay inside the Emby branch.
 - **`Session`:** persist `backend`, `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads a small injected `ActiveAccount` provider rather than the `Session` object directly.
 - **Routers** (`CatalogRouter`, plus routing for the download metadata source, `OfflineSyncRemote`, `OfflineServerConnector` and the layout remote). They start with only an Emby branch. `EmbyRepositoryImpl` wraps `CatalogRouter` instead of `RemoteEmbyRepository`.
 - **Player:** `EmbyPlayerContent.kt` passes `request.headers`. `RemoteEmbyRepository.play()` fills in `X-Emby-Token` there.
