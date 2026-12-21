@@ -9,7 +9,11 @@ data class Plugin(
     /** The plugin app's label. */
     val name: String,
     val versionName: String?,
-    /** SHA-256 of the signing certificate, as uppercase hex pairs separated by colons. Shown when approving. */
-    val certificateSha256: String,
+    /**
+     * SHA-256 of the signing certificate, as uppercase hex pairs separated by colons.
+     * Shown when approving. Null when the app has several signers, which makes it
+     * [IncompatibleReason.SEVERAL_SIGNERS].
+     */
+    val certificateSha256: String?,
     val status: PluginStatus,
 )

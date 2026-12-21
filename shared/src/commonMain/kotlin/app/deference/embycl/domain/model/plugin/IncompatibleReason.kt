@@ -13,4 +13,10 @@ enum class IncompatibleReason {
 
     /** Its app declares more than one plugin service. EmbyEx allows one per app. */
     SEVERAL_SERVICES,
+
+    /** Its service doesn't require EmbyEx's bind permission, so any app could use it and its accounts. */
+    NOT_PROTECTED,
+
+    /** Its app is signed by more than one certificate, so there is no single fingerprint to approve. */
+    SEVERAL_SIGNERS,
 }
