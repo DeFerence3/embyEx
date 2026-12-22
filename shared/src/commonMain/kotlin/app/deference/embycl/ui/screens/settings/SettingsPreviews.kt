@@ -12,6 +12,7 @@ import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.update.AppUpdate
 import app.deference.embycl.domain.model.update.UpdateRelease
 import app.deference.embycl.theme.EmbympvTheme
+import app.deference.embycl.ui.core.ThemeMode
 import app.deference.embycl.ui.screens.settings.about.AboutSettingsContent
 import app.deference.embycl.ui.screens.settings.about.AboutSettingsState
 import app.deference.embycl.ui.screens.settings.about.ChangelogState
@@ -135,8 +136,10 @@ private fun SettingsWidePreview() = SettingsPreviewTheme {
 @Composable
 private fun AppearancePreview() = SettingsPreviewTheme {
     AppearanceSettingsContent(
+        themeMode = ThemeMode.System,
         bannersShown = true,
         titleBarShown = false,
+        onThemeModeChange = {},
         onBannersShownChange = {},
         onTitleBarShownChange = {},
         onBack = {},

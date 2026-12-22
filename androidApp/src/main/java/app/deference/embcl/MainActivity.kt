@@ -1,11 +1,16 @@
 package app.deference.embcl
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,8 +20,19 @@ import app.deference.embycl.EmbyExApp
 import app.deference.embycl.core.session.Session
 import app.deference.embycl.core.utils.Log
 import app.deference.embycl.theme.EmbympvTheme
+import app.deference.embycl.ui.core.SettingsPreferences
+import app.deference.embycl.ui.core.isAppInDarkTheme
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
+
+// The navigation bar scrims enableEdgeToEdge() uses by default.
+private val LightNavigationBarScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DarkNavigationBarScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
+/** [isAppInDarkTheme] outside composition, with the system's mode read from [resources]. */
+private fun isAppInDarkMode(resources: Resources): Boolean = SettingsPreferences.themeMode.isDark(
+	systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES,
+)
 
 class MainActivity : ComponentActivity() {
 	private val keyShortcutManager = KeyShortcutManager()
@@ -24,10 +40,13 @@ class MainActivity : ComponentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		enableEdgeToEdge()
+		enableAppEdgeToEdge()
 		setContent {
 			val keyShortcutManager = remember { keyShortcutManager }
-			EmbympvTheme {
+			val darkTheme = isAppInDarkTheme()
+			// A theme picked in the app is no configuration change, so the bars are set again here.
+			LaunchedEffect(darkTheme) { enableAppEdgeToEdge() }
+			EmbympvTheme(darkTheme = darkTheme) {
 				CompositionLocalProvider(
 					LocalKeyShortcutManager provides keyShortcutManager
 				) {
@@ -38,6 +57,26 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 	
+	/**
+	 * Edge to edge, with bars that follow the app's theme rather than the system's.
+	 * androidx re-runs the first call's styles on every configuration change, so
+	 * the styles read the theme each time they run instead of capturing it.
+	 */
+	private fun enableAppEdgeToEdge() {
+		enableEdgeToEdge(
+			statusBarStyle = SystemBarStyle.auto(
+				lightScrim = Color.TRANSPARENT,
+				darkScrim = Color.TRANSPARENT,
+				detectDarkMode = ::isAppInDarkMode,
+			),
+			navigationBarStyle = SystemBarStyle.auto(
+				lightScrim = LightNavigationBarScrim,
+				darkScrim = DarkNavigationBarScrim,
+				detectDarkMode = ::isAppInDarkMode,
+			),
+		)
+	}
+
 	@SuppressLint("RestrictedApi")
 	override fun dispatchKeyEvent(event: AndroidKeyEvent): Boolean {
 		val keyId = event.deviceId to event.keyCode
