@@ -3,6 +3,7 @@ package app.deference.embycl.ui.screens.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.deference.embycl.domain.model.PlaybackEvent
+import app.deference.embycl.domain.model.PlaybackRequest
 import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -14,7 +15,6 @@ import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.uuid.Uuid
 
 @KoinViewModel
 internal class PlayerScreenViewModel(
@@ -27,6 +27,9 @@ internal class PlayerScreenViewModel(
     private var pendingSave: PlayerScreenAction.Update? = null
     private var reportedSession: String? = null
     private var preparation: Job? = null
+
+    /** The queue entry that failed to start, so Retry tries it again instead of the first item. */
+    private var failedSwitch: QueueSwitch? = null
     private var started = false
 
     init {
@@ -43,9 +46,9 @@ internal class PlayerScreenViewModel(
                 started = true
                 prepare()
             }
-            PlayerScreenAction.Retry -> prepare()
+            PlayerScreenAction.Retry -> failedSwitch?.let { switchTo(switch = it) } ?: prepare()
             is PlayerScreenAction.Update -> {
-                if (state.value.request?.sessionId == action.request.sessionId && !state.value.saving) {
+                if (state.value.request?.stream?.sessionId == action.request.stream.sessionId && !state.value.saving) {
                     if (action.finished) mutableState.update { it.copy(saving = true) }
                     updates.trySend(element = action)
                 }
@@ -83,6 +86,27 @@ internal class PlayerScreenViewModel(
         }
     }
 
+    /** Plays another entry of the queue. Its stream is asked for now, because a plugin's stream can expire. */
+    private fun switchTo(switch: QueueSwitch) {
+        if (preparation?.isActive == true) return
+        failedSwitch = null
+        mutableState.update { it.copy(request = null, saving = false, preparing = true, failed = false) }
+        preparation = viewModelScope.launch {
+            try {
+                val request = repository.playAt(
+                    request = switch.request,
+                    index = switch.index,
+                )
+                mutableState.update { it.copy(request = request, preparing = false) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                failedSwitch = switch
+                mutableState.update { it.copy(preparing = false, failed = true) }
+            }
+        }
+    }
+
     private suspend fun savePlayback(
         update: PlayerScreenAction.Update,
     ) {
@@ -92,14 +116,14 @@ internal class PlayerScreenViewModel(
             return
         }
         try {
-            if (reportedSession != update.request.sessionId) {
+            if (reportedSession != update.request.stream.sessionId) {
                 repository.reportPlayback(
                     request = update.request,
                     position = milliseconds.milliseconds,
                     event = PlaybackEvent.Started,
                     isPaused = update.position.paused,
                 )
-                reportedSession = update.request.sessionId
+                reportedSession = update.request.stream.sessionId
             }
             repository.reportPlayback(
                 request = update.request,
@@ -113,12 +137,12 @@ internal class PlayerScreenViewModel(
                 // The player decides: a chosen episode, or the next one when it ended with autoplay on.
                 val next = update.nextItemId?.let { id -> update.request.items.indexOfFirst { it.id == id } } ?: -1
                 if (next >= 0) {
-                    mutableState.update {
-                        it.copy(
-                            saving = false,
-                            request = update.request.copy(selectedIndex = next, sessionId = Uuid.random().toString()),
-                        )
-                    }
+                    switchTo(
+                        switch = QueueSwitch(
+                            request = update.request,
+                            index = next,
+                        ),
+                    )
                 } else {
                     mutableState.update { it.copy(saving = false, finished = true) }
                 }
@@ -130,4 +154,9 @@ internal class PlayerScreenViewModel(
             mutableState.update { it.copy(saveFailed = true, saving = false) }
         }
     }
+
+    private data class QueueSwitch(
+        val request: PlaybackRequest,
+        val index: Int,
+    )
 }

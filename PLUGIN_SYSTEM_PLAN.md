@@ -259,6 +259,19 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
      - Done: the rename-only commit. Confirmed with you on 2026-12-22, it covers every app-owned type: `MediaItem`, `MediaItemsResult`, `MediaHome`, `UserData`, `MediaStream`, `MediaSource`, `Person`, `PlaybackItem`, `PlaybackEvent`, `PlaybackRequest`, `MediaRepository` (`MediaRepositoryImpl`), `AccountConnection`, `AccountSession` (`AccountSessionImpl`), and the screens `DetailsScreen`, `PlayerScreen`, `LibraryScreen`, `SettingsScreen`, `ShellScreen` and `DownloadsScreen`. Player screen types start with `PlayerScreen`, so none shares a name with `:player`'s `PlayerState`. Emby's data classes, Emby sign-in and the app's own name keep theirs. Sections written before this commit use the old names.
 6. Playback and progress, Home layout routing, image client scoping, and plugin events.
    - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
+   - Confirmed with you on 2026-12-22:
+     - A plugin's stream is resolved for each item as it starts playing, the next episode included, never for the whole queue up front.
+     - EmbyEx listens for plugin events while it is in the foreground and a plugin account is active, through AndroidX `ProcessLifecycleOwner`.
+     - A plugin's image headers and user picture stay in memory only, refreshed whenever EmbyEx checks the account.
+     - The resume point goes to the plugin as `startPosition`, a hint for transcoding servers. The stream's timeline still begins at the item's start.
+   - Progress:
+     - Done: playback and progress.
+       - `PlaybackRequest` holds the queue, a `PlaybackStream` for the selected item, and the `AccountConnection` that started it; Emby's credentials no longer travel loose. `MediaRepository.playAt` makes the stream for another queue entry, and `streamUrl` left the port.
+       - Emby builds each stream address locally, as before. Plugins resolve one through `resolvePlayback`, and their Up next queue is built by EmbyEx: the season's episodes, then the next season's first episode found by walking the series' seasons.
+       - Playback calls go to the account that started the request and fail once another account is active, which for Emby is the old address and token check.
+       - Without `PROGRESS`, nothing is reported. With it, reports carry the plugin's play session and media source, and a stop reloads Continue watching as for Emby.
+       - `PluginTrustPolicy` keeps at most 16 stream headers with HTTP-token names and one-line values up to 4,096 characters.
+       - Security fix in `:player`: the media session fetched lock-screen artwork with the stream's headers. Artwork now has its own headers, so a plugin's stream ticket never reaches an artwork host. Emby still sends its token to its own artwork.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.

@@ -1,17 +1,19 @@
 package app.deference.embycl.domain.model
 
+import app.deference.embycl.domain.model.download.AccountConnection
+
+/**
+ * A queue of items with a stream for the selected one only. Playing another item of the queue asks the
+ * repository for its stream, because a plugin's stream can expire.
+ */
 data class PlaybackRequest(
     val items: List<PlaybackItem>,
     val selectedIndex: Int,
-    /** HTTP headers the player sends with every stream URL in [items]. They can hold credentials: never log them. */
-    val streamHeaders: Map<String, String>,
-    val serverUrl: String,
-    val userId: String,
-    /** Authenticates progress reports for this request. */
-    val accessToken: String,
-    val sessionId: String,
+    val stream: PlaybackStream,
+    /** The account whose server streams [items] and receives progress reports. Never persist it. */
+    val connection: AccountConnection,
 ) {
     val item: PlaybackItem get() = items[selectedIndex]
 
-    override fun toString(): String = "PlaybackRequest(sessionId=$sessionId)"
+    override fun toString(): String = "PlaybackRequest(sessionId=${stream.sessionId})"
 }

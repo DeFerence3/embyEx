@@ -11,6 +11,7 @@ import app.deference.embycl.domain.model.UserData
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.domain.model.LibraryKind
 import app.deference.embycl.domain.model.PersonKind
+import app.deference.embycl.domain.model.PlaybackEvent
 import app.deference.embycl.domain.model.StreamKind
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.plugin.PluginCapability
@@ -19,6 +20,7 @@ import app.deference.embyex.plugin.sdk.model.AccountInfo
 import app.deference.embyex.plugin.sdk.model.ArtworkRef
 import app.deference.embyex.plugin.sdk.model.HomeSection
 import app.deference.embyex.plugin.sdk.model.ItemPage
+import app.deference.embyex.plugin.sdk.model.PlaybackInfo
 import app.deference.embyex.plugin.sdk.model.PluginInfo
 import app.deference.embyex.plugin.sdk.model.ServerSummary
 import app.deference.embyex.plugin.sdk.model.UserStateKind
@@ -32,6 +34,7 @@ import app.deference.embyex.plugin.sdk.model.MediaSource as SdkMediaSource
 import app.deference.embyex.plugin.sdk.model.MediaStream as SdkMediaStream
 import app.deference.embyex.plugin.sdk.model.Person as SdkPerson
 import app.deference.embyex.plugin.sdk.model.PersonKind as SdkPersonKind
+import app.deference.embyex.plugin.sdk.model.PlaybackEvent as SdkPlaybackEvent
 import app.deference.embyex.plugin.sdk.model.PluginCapability as SdkPluginCapability
 import app.deference.embyex.plugin.sdk.model.StreamKind as SdkStreamKind
 import app.deference.embyex.plugin.sdk.model.UserData as SdkUserData
@@ -172,6 +175,23 @@ internal object PluginModelMapper {
         PluginUserState.FAVORITE -> UserStateKind.FAVORITE
         PluginUserState.PLAYED -> UserStateKind.PLAYED
         PluginUserState.HIDDEN_FROM_RESUME -> UserStateKind.HIDDEN_FROM_RESUME
+    }
+
+    /** Null when the stream address is past EmbyEx's limits. Headers past the limits are dropped. */
+    fun playback(info: PlaybackInfo): PluginPlayback? {
+        val url = PluginTrustPolicy.urlOrNull(value = info.stream.url) ?: return null
+        return PluginPlayback(
+            url = url,
+            headers = PluginTrustPolicy.headers(headers = info.stream.headers),
+            playSessionId = PluginTrustPolicy.idOrNull(value = info.playSessionId),
+            mediaSourceId = PluginTrustPolicy.idOrNull(value = info.mediaSourceId),
+        )
+    }
+
+    fun playbackEvent(event: PlaybackEvent): SdkPlaybackEvent = when (event) {
+        PlaybackEvent.Started -> SdkPlaybackEvent.STARTED
+        PlaybackEvent.Progress -> SdkPlaybackEvent.PROGRESS
+        PlaybackEvent.Stopped -> SdkPlaybackEvent.STOPPED
     }
 
     private fun capability(capability: SdkPluginCapability): PluginCapability = when (capability) {

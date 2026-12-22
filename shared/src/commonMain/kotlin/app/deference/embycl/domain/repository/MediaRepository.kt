@@ -19,6 +19,14 @@ interface MediaRepository {
     suspend fun play(item: MediaItem): PlaybackRequest? = null
     /** Streams from the server even when a saved copy exists. */
     suspend fun playFromServer(item: MediaItem): PlaybackRequest? = play(item)
+    /**
+     * [request]'s queue with the item at [index] selected and a stream made for it. Throws when the request's
+     * account is no longer the active one, or when the server can't stream the item.
+     */
+    suspend fun playAt(
+        request: PlaybackRequest,
+        index: Int,
+    ): PlaybackRequest
 	suspend fun serverInfo(): ServerDetails
 	suspend fun home(layout: HomeLayoutPrefs): MediaHome
 	suspend fun homeSection(id: HomeSectionId, startIndex: Int = 0): HomeSectionResult
@@ -28,10 +36,12 @@ interface MediaRepository {
 	suspend fun search(term: String): List<MediaItem>
 	suspend fun item(id: String): MediaItem
 	fun userImageUrl(): String
-	fun streamUrl(item: MediaItem): String
 	suspend fun toggleFavorite(itemId: String, isFavorite: Boolean)
 	suspend fun togglePlayed(itemId: String, isPlayed: Boolean)
-    /** Caller owns ordering. Returns only after the server accepts the report. */
+    /**
+     * Caller owns ordering. Returns only after the server accepts the report, or at once when the server
+     * doesn't keep playback progress.
+     */
     suspend fun reportPlayback(
         request: PlaybackRequest,
         position: Duration,

@@ -2,6 +2,7 @@ package app.deference.embycl.data.repository.plugin
 
 import android.os.RemoteException
 import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.PlaybackEvent
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.plugin.Plugin
@@ -15,6 +16,8 @@ import app.deference.embyex.plugin.sdk.model.AccountState
 import app.deference.embyex.plugin.sdk.request.ChildrenRequest
 import app.deference.embyex.plugin.sdk.request.ItemRequest
 import app.deference.embyex.plugin.sdk.request.LibrariesRequest
+import app.deference.embyex.plugin.sdk.request.PlaybackReportRequest
+import app.deference.embyex.plugin.sdk.request.PlaybackRequest
 import app.deference.embyex.plugin.sdk.request.SearchRequest
 import app.deference.embyex.plugin.sdk.request.SectionRequest
 import app.deference.embyex.plugin.sdk.request.ServerInfoRequest
@@ -23,6 +26,7 @@ import app.deference.embyex.plugin.sdk.request.VerifyAccountRequest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import org.koin.core.annotation.Single
+import kotlin.time.Duration
 
 /**
  * Plugins as Android apps bound over AIDL. [AndroidPluginDiscovery] finds them,
@@ -200,6 +204,41 @@ internal class AidlPluginBackend(
             value = value,
         )
         client.setUserState(request = request)
+    }
+
+    override suspend fun resolvePlayback(
+        account: AccountConnection.Plugin,
+        itemId: String,
+        startPosition: Duration,
+    ): PluginPlayback = call(account = account) { client ->
+        val request = PlaybackRequest(
+            accountId = account.accountId,
+            itemId = itemId,
+            startPosition = startPosition.coerceAtLeast(minimumValue = Duration.ZERO),
+        )
+        PluginModelMapper.playback(info = client.resolvePlayback(request = request))
+            ?: throw PluginCallException(failure = PluginFailure.UNAVAILABLE)
+    }
+
+    override suspend fun reportPlayback(
+        account: AccountConnection.Plugin,
+        itemId: String,
+        event: PlaybackEvent,
+        position: Duration,
+        paused: Boolean,
+        playSessionId: String?,
+        mediaSourceId: String?,
+    ) = call(account = account) { client ->
+        val request = PlaybackReportRequest(
+            accountId = account.accountId,
+            itemId = itemId,
+            event = PluginModelMapper.playbackEvent(event = event),
+            position = position.coerceAtLeast(minimumValue = Duration.ZERO),
+            paused = paused,
+            playSessionId = playSessionId,
+            mediaSourceId = mediaSourceId,
+        )
+        client.reportPlayback(request = request)
     }
 
     /** A changed certificate wins over other problems, so the user sees the security warning first. */

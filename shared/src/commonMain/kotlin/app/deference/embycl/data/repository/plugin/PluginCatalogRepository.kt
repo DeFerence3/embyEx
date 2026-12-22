@@ -1,29 +1,45 @@
 package app.deference.embycl.data.repository.plugin
 
+import app.deference.embycl.data.repository.EPISODE_ORDER
+import app.deference.embycl.data.repository.seasonQueue
+import app.deference.embycl.data.repository.toPlaybackItem
+import app.deference.embycl.domain.model.ItemKind
+import app.deference.embycl.domain.model.MediaHome
 import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.MediaItemsResult
+import app.deference.embycl.domain.model.PlaybackEvent
+import app.deference.embycl.domain.model.PlaybackItem
+import app.deference.embycl.domain.model.PlaybackRequest
+import app.deference.embycl.domain.model.PlaybackStream
 import app.deference.embycl.domain.model.ServerDetails
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.OfflineAccountKey
-import app.deference.embycl.domain.model.MediaHome
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
 import app.deference.embycl.domain.model.plugin.PluginCapability
 import app.deference.embycl.domain.repository.AccountSession
+import app.deference.embycl.domain.repository.DownloadEnvironment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.supervisorScope
 import org.koin.core.annotation.Single
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 /**
  * The catalogue of a plugin account, shaped like `RemoteEmbyRepository`'s. Where
  * the plugin lacks a feature, EmbyEx's own default applies: a local "hide from
- * Continue watching" list and server details from the plugin's own description.
- * Actions without a default, such as search or favorites, fail with
+ * Continue watching" list, server details from the plugin's own description,
+ * and an Up next queue built from the series. Without `PROGRESS`, playback
+ * isn't reported. Actions without a default, such as search or favorites, fail with
  * [PluginFailure.UNSUPPORTED], and the Favorites row is left out of Home.
  *
  * When the plugin says the account must sign in again, the account is expired,
@@ -34,7 +50,16 @@ internal class PluginCatalogRepository(
     private val backend: PluginBackend,
     private val hiddenFromResume: HiddenFromResumeStore,
     private val session: AccountSession,
+    private val environment: DownloadEnvironment,
 ) {
+    private val playbackChanges = MutableSharedFlow<Unit>(
+        replay = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Signals when a playback stops, so Continue watching reloads, as Emby's does. */
+    val changes: Flow<Unit> = playbackChanges.asSharedFlow()
+
     suspend fun serverInfo(account: AccountConnection.Plugin): ServerDetails = call(account = account) {
         val details = backend.details(id = account.pluginId)
         val info = if (PluginCapability.SERVER_INFO in details.capabilities) {
@@ -194,6 +219,163 @@ internal class PluginCatalogRepository(
         state = PluginUserState.PLAYED,
         value = isPlayed,
     )
+
+    /**
+     * Like Emby's playback: an episode plays in its season's order, followed by the next season's first episode.
+     * Only the selected item gets a stream; [playAt] asks for another item's stream when it plays.
+     */
+    suspend fun play(
+        account: AccountConnection.Plugin,
+        item: MediaItem,
+    ): PlaybackRequest = call(account = account) {
+        val parent = item.seasonId ?: item.parentId
+        val siblings = if (item.isEpisode() && !parent.isNullOrBlank()) {
+            optional {
+                backend.children(
+                    account = account,
+                    parentId = parent,
+                    startIndex = 0,
+                    limit = LIBRARY_PAGE,
+                ).items
+            }
+        } else {
+            null
+        }
+        val season = seasonQueue(
+            item = item,
+            siblings = siblings.orEmpty(),
+        )
+        // Without the season from the server, the next season's opener would skip the rest of this one.
+        val opener = if (!parent.isNullOrBlank() && siblings.orEmpty().any { it.id == item.id }) {
+            nextSeasonOpener(
+                account = account,
+                item = item,
+                seasonId = parent,
+                season = season,
+            )
+        } else {
+            null
+        }
+        val items = (season + listOfNotNull(opener)).map { it.toPlaybackItem(artworkHeaders = emptyMap()) }
+        val selectedIndex = items.indexOfFirst { it.id == item.id }
+        requireActive(account = account)
+        PlaybackRequest(
+            items = items,
+            selectedIndex = selectedIndex,
+            stream = stream(
+                account = account,
+                entry = items[selectedIndex],
+            ),
+            connection = account,
+        )
+    }
+
+    /** [request]'s queue playing the item at [index], with a fresh stream from the plugin. */
+    suspend fun playAt(
+        account: AccountConnection.Plugin,
+        request: PlaybackRequest,
+        index: Int,
+    ): PlaybackRequest = call(account = account) {
+        requireActive(account = account)
+        require(index in request.items.indices) { "The queue has no item at $index." }
+        request.copy(
+            selectedIndex = index,
+            stream = stream(
+                account = account,
+                entry = request.items[index],
+            ),
+        )
+    }
+
+    /** Without `PROGRESS` nothing is sent: the plugin's server doesn't keep progress, and EmbyEx keeps none for it. */
+    suspend fun reportPlayback(
+        account: AccountConnection.Plugin,
+        request: PlaybackRequest,
+        position: Duration,
+        event: PlaybackEvent,
+        isPaused: Boolean,
+    ) = call(account = account) {
+        requireActive(account = account)
+        if (PluginCapability.PROGRESS !in backend.details(id = account.pluginId).capabilities) return@call
+        backend.reportPlayback(
+            account = account,
+            itemId = request.item.id,
+            event = event,
+            position = position,
+            paused = isPaused,
+            playSessionId = request.stream.serverSessionId,
+            mediaSourceId = request.stream.mediaSourceId,
+        )
+        if (event == PlaybackEvent.Stopped) playbackChanges.tryEmit(value = Unit)
+    }
+
+    /**
+     * The first episode of the season after [seasonId], found by walking the series' seasons, as Emby's
+     * adjacent-episode query finds it. Null when the series ends there or a lookup fails: Up next then stops at
+     * the season finale.
+     */
+    private suspend fun nextSeasonOpener(
+        account: AccountConnection.Plugin,
+        item: MediaItem,
+        seasonId: String,
+        season: List<MediaItem>,
+    ): MediaItem? {
+        val series = item.seriesId?.takeIf { it.isNotBlank() } ?: return null
+        return optional {
+            val seasons = backend.children(
+                account = account,
+                parentId = series,
+                startIndex = 0,
+                limit = LIBRARY_PAGE,
+            ).items
+                .filter { it.kind == ItemKind.SEASON }
+                .sortedWith(comparator = compareBy<MediaItem> { it.indexNumber ?: 0 }.thenBy { it.name.lowercase() })
+            val current = seasons.indexOfFirst { it.id == seasonId }
+            val next = seasons.getOrNull(index = current + 1)?.takeIf { current >= 0 } ?: return@optional null
+            backend.children(
+                account = account,
+                parentId = next.id,
+                startIndex = 0,
+                limit = LIBRARY_PAGE,
+            ).items
+                .filter { it.isEpisode() }
+                .minWithOrNull(comparator = EPISODE_ORDER)
+                ?.takeIf { opener -> season.none { it.id == opener.id } }
+        }
+    }
+
+    /** A stream for [entry] from its resume point; plugin streams can expire, so each playback asks again. */
+    private suspend fun stream(
+        account: AccountConnection.Plugin,
+        entry: PlaybackItem,
+    ): PlaybackStream {
+        val playback = backend.resolvePlayback(
+            account = account,
+            itemId = entry.id,
+            startPosition = entry.positionMs.milliseconds,
+        )
+        return PlaybackStream(
+            url = playback.url,
+            headers = playback.headers,
+            sessionId = Uuid.random().toString(),
+            serverSessionId = playback.playSessionId,
+            mediaSourceId = playback.mediaSourceId,
+        )
+    }
+
+    /** Playback belongs to the account that started it; once another account is active its calls fail. */
+    private fun requireActive(account: AccountConnection.Plugin) {
+        check(environment.connection.value === account) { "Playback account changed." }
+    }
+
+    /** [block]'s result, or null when it fails for any reason but cancellation: lookups for Up next never stop playback. */
+    private suspend fun <T> optional(block: suspend () -> T): T? = try {
+        block()
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (_: Exception) {
+        null
+    }
 
     /** One Home row; any failure other than cancellation becomes [HomeSectionResult.Failed], as for Emby. */
     private suspend fun section(

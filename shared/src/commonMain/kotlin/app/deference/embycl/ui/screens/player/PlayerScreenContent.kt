@@ -58,7 +58,7 @@ internal fun PlayerScreenContent(
         if (localRequest != null) {
             LocalPlaybackEffect(request = localRequest, onProgress = onLocalProgress, onResult = onLocalResult)
         } else if (request != null) {
-            key(request.sessionId) {
+            key(request.stream.sessionId) {
                 CompositionLocalProvider(
                     LocalPlayerArtwork provides { uri, artworkModifier ->
                         AsyncImage(
@@ -71,13 +71,14 @@ internal fun PlayerScreenContent(
                 ) {
                     EmbeddedPlayerScreen(
                         source = PlayerSource(
-                            key = request.sessionId,
+                            key = request.stream.sessionId,
                             title = request.item.title,
                             subtitle = request.item.subtitle(),
-                            uri = request.item.url,
+                            uri = request.stream.url,
                             positionMs = request.item.positionMs,
-                            headers = request.streamHeaders,
+                            headers = request.stream.headers,
                             artworkUri = request.item.artworkUrl,
+                            artworkHeaders = request.item.artworkHeaders,
                             queue = request.playerQueue(
                                 autoplay = SettingsPreferences.autoplayNextEnabled,
                                 onAutoplayChange = SettingsPreferences::setAutoplayNext,

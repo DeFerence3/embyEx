@@ -1,6 +1,7 @@
 package app.deference.embycl.data.repository.plugin
 
 import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.PlaybackEvent
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.plugin.Plugin
@@ -9,6 +10,7 @@ import app.deference.embycl.domain.model.plugin.PluginId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.koin.core.annotation.Single
+import kotlin.time.Duration
 
 /** Plugins are Android apps, so the desktop app never has any, and no plugin account can exist here. */
 @Single(binds = [PluginBackend::class])
@@ -63,6 +65,22 @@ internal class NoPluginBackend : PluginBackend {
         itemId: String,
         state: PluginUserState,
         value: Boolean,
+    ): Unit = notInstalled()
+
+    override suspend fun resolvePlayback(
+        account: AccountConnection.Plugin,
+        itemId: String,
+        startPosition: Duration,
+    ): PluginPlayback = notInstalled()
+
+    override suspend fun reportPlayback(
+        account: AccountConnection.Plugin,
+        itemId: String,
+        event: PlaybackEvent,
+        position: Duration,
+        paused: Boolean,
+        playSessionId: String?,
+        mediaSourceId: String?,
     ): Unit = notInstalled()
 
     private fun notInstalled(): Nothing = throw PluginCallException(failure = PluginFailure.NOT_INSTALLED)

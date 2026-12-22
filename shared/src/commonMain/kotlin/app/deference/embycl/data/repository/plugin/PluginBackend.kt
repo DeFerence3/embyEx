@@ -1,12 +1,14 @@
 package app.deference.embycl.data.repository.plugin
 
 import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.PlaybackEvent
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginApprovalResult
 import app.deference.embycl.domain.model.plugin.PluginId
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
 
 /**
  * Finds, trusts and talks to plugins. Android binds plugin apps over AIDL;
@@ -78,5 +80,26 @@ internal interface PluginBackend {
         itemId: String,
         state: PluginUserState,
         value: Boolean,
+    )
+
+    /**
+     * How to stream [itemId]. [startPosition] is where playback will start, a hint for servers that transcode:
+     * the stream still starts at the item's beginning, and EmbyEx seeks to the position itself.
+     */
+    suspend fun resolvePlayback(
+        account: AccountConnection.Plugin,
+        itemId: String,
+        startPosition: Duration,
+    ): PluginPlayback
+
+    /** Only for plugins with `PROGRESS`. [playSessionId] and [mediaSourceId] come from [resolvePlayback]. */
+    suspend fun reportPlayback(
+        account: AccountConnection.Plugin,
+        itemId: String,
+        event: PlaybackEvent,
+        position: Duration,
+        paused: Boolean,
+        playSessionId: String?,
+        mediaSourceId: String?,
     )
 }

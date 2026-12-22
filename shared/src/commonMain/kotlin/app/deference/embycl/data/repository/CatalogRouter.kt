@@ -1,8 +1,6 @@
 package app.deference.embycl.data.repository
 
-import app.deference.embycl.data.repository.plugin.PluginCallException
 import app.deference.embycl.data.repository.plugin.PluginCatalogRepository
-import app.deference.embycl.data.repository.plugin.PluginFailure
 import app.deference.embycl.domain.model.MediaHome
 import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.MediaItemsResult
@@ -16,6 +14,7 @@ import app.deference.embycl.domain.model.home.HomeSectionResult
 import app.deference.embycl.domain.repository.DownloadEnvironment
 import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.merge
 import org.koin.core.annotation.Single
 import kotlin.time.Duration
 
@@ -23,7 +22,8 @@ import kotlin.time.Duration
  * Sends each catalogue call to the server of the signed-in account: its plugin
  * for a plugin account, Emby otherwise. With no connection the call goes to
  * Emby, exactly as before plugins existed; `MediaRepositoryImpl` only reaches a
- * server while a connection exists.
+ * server while a connection exists. Calls about a playback go to the account that
+ * started it, which then refuses them if it is no longer the active one.
  */
 // Bound to itself only: `MediaRepositoryImpl` is the app's `MediaRepository`.
 @Single(binds = [CatalogRouter::class])
@@ -32,17 +32,33 @@ internal class CatalogRouter(
     private val plugins: PluginCatalogRepository,
     private val environment: DownloadEnvironment,
 ) : MediaRepository {
-    override val changes: Flow<Unit> = emby.changes
+    override val changes: Flow<Unit> = merge(emby.changes, plugins.changes)
 
     override suspend fun play(item: MediaItem): PlaybackRequest {
-        pluginAccount() ?: return emby.play(item = item)
-        throw playbackNotYetSupported()
+        val account = pluginAccount() ?: return emby.play(item = item)
+        return plugins.play(
+            account = account,
+            item = item,
+        )
     }
 
-    override suspend fun playFromServer(item: MediaItem): PlaybackRequest {
-        // Emby always streams from the server here: its playFromServer is the default, play.
-        pluginAccount() ?: return emby.play(item = item)
-        throw playbackNotYetSupported()
+    // Both always stream from the server here: saved copies are played by `MediaRepositoryImpl`.
+    override suspend fun playFromServer(item: MediaItem): PlaybackRequest = play(item = item)
+
+    /** Goes to the server of the account that started [request], which may no longer be the active one. */
+    override suspend fun playAt(
+        request: PlaybackRequest,
+        index: Int,
+    ): PlaybackRequest = when (val connection = request.connection) {
+        is AccountConnection.Emby -> emby.playAt(
+            request = request,
+            index = index,
+        )
+        is AccountConnection.Plugin -> plugins.playAt(
+            account = connection,
+            request = request,
+            index = index,
+        )
     }
 
     override suspend fun serverInfo(): ServerDetails {
@@ -124,13 +140,8 @@ internal class CatalogRouter(
         )
     }
 
-    /** The plugin account's picture comes with the image client changes in step 5. */
+    /** The plugin account's picture comes with the image client changes. */
     override fun userImageUrl(): String = if (pluginAccount() == null) emby.userImageUrl() else ""
-
-    override fun streamUrl(item: MediaItem): String {
-        pluginAccount() ?: return emby.streamUrl(item = item)
-        throw playbackNotYetSupported()
-    }
 
     override suspend fun toggleFavorite(
         itemId: String,
@@ -168,20 +179,25 @@ internal class CatalogRouter(
         event: PlaybackEvent,
         isPaused: Boolean,
     ) {
-        pluginAccount() ?: return emby.reportPlayback(
-            request = request,
-            position = position,
-            event = event,
-            isPaused = isPaused,
-        )
-        throw playbackNotYetSupported()
+        when (val connection = request.connection) {
+            is AccountConnection.Emby -> emby.reportPlayback(
+                request = request,
+                position = position,
+                event = event,
+                isPaused = isPaused,
+            )
+            is AccountConnection.Plugin -> plugins.reportPlayback(
+                account = connection,
+                request = request,
+                position = position,
+                event = event,
+                isPaused = isPaused,
+            )
+        }
     }
 
     private fun pluginAccount(): AccountConnection.Plugin? = when (val connection = environment.connection.value) {
         is AccountConnection.Plugin -> connection
         is AccountConnection.Emby, null -> null
     }
-
-    // Plugin playback and progress arrive in the next step of this checkpoint, before any UI can sign in with a plugin.
-    private fun playbackNotYetSupported() = PluginCallException(failure = PluginFailure.UNSUPPORTED)
 }

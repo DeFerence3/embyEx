@@ -4,7 +4,6 @@ import app.deference.embycl.core.networking.DONT_INTERCEPT
 import app.deference.embycl.core.session.Session
 import app.deference.embycl.core.utils.NetworkUtils.safeApiCall
 import app.deference.embycl.core.utils.buildUrl
-import app.deference.embycl.domain.model.ArtworkKind
 import app.deference.embycl.domain.model.MediaHome
 import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.MediaItemsResult
@@ -16,7 +15,9 @@ import app.deference.embycl.data.remote.emby.EmbyModelMapper
 import app.deference.embycl.data.remote.emby.EmbyPlaybackReport
 import app.deference.embycl.data.remote.emby.EmbySystemInfo
 import app.deference.embycl.domain.model.PlaybackRequest
+import app.deference.embycl.domain.model.PlaybackStream
 import app.deference.embycl.domain.model.ServerDetails
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
@@ -266,45 +267,65 @@ class RemoteEmbyRepository(
 	}
 	
     override suspend fun play(item: MediaItem): PlaybackRequest {
-        val token = Session.accessToken ?: error("Sign in to play this item.")
-        val server = Session.serverUrl
-        val user = Session.userId
+        val connection = Session.accountConnection.value as? AccountConnection.Emby ?: error("Sign in to play this item.")
         val parent = item.seasonId ?: item.parentId
         val siblings = if (item.isEpisode() && !parent.isNullOrBlank()) {
             try { items(parent).items.ifEmpty { listOf(item) } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { listOf(item) }
         } else listOf(item)
-        check(server == Session.serverUrl && user == Session.userId && token == Session.accessToken) {
-            "Playback account changed."
-        }
-        val season = if (siblings.any { it.id == item.id }) {
-            siblings.sortedWith(
-                comparator = compareBy<MediaItem> { it.parentIndexNumber ?: 0 }
-                    .thenBy { it.indexNumber ?: 0 }
-                    .thenBy { it.name.lowercase() },
-            )
-        } else listOf(item)
+        check(Session.accountConnection.value === connection) { "Playback account changed." }
+        val season = seasonQueue(
+            item = item,
+            siblings = siblings,
+        )
         val playlist = season + listOfNotNull(nextSeasonOpener(item = item, season = season))
+        val artworkHeaders = mapOf(TOKEN_HEADER to connection.accessToken)
+        val items = playlist.map { it.toPlaybackItem(artworkHeaders = artworkHeaders) }
+        val selectedIndex = playlist.indexOfFirst { it.id == item.id }
         return PlaybackRequest(
-            items = playlist.map { entry ->
-                PlaybackItem(
-                    id = entry.id,
-                    title = entry.name,
-                    url = streamUrl(item = entry),
-                    positionMs = entry.userData?.playbackPosition?.inWholeMilliseconds ?: 0L,
-                    artworkUrl = entry.artwork[ArtworkKind.BACKDROP]?.url(maxWidth = 1280)
-                        ?: entry.artwork[ArtworkKind.PRIMARY]?.url(maxWidth = 1280),
-                    episodeLabel = entry.episodeLabel(),
-                    seriesName = entry.seriesName.takeIf { entry.isEpisode() },
-                    durationMs = entry.runtime?.inWholeMilliseconds,
-                )
-            },
-            selectedIndex = playlist.indexOfFirst { it.id == item.id },
-            streamHeaders = mapOf("X-Emby-Token" to token),
-            serverUrl = server,
-            userId = user,
-            accessToken = token,
+            items = items,
+            selectedIndex = selectedIndex,
+            stream = stream(
+                connection = connection,
+                entry = items[selectedIndex],
+            ),
+            connection = connection,
+        )
+    }
+
+    /** Emby's stream addresses don't expire, so this only builds the address for the other item. */
+    override suspend fun playAt(
+        request: PlaybackRequest,
+        index: Int,
+    ): PlaybackRequest {
+        val connection = request.connection as? AccountConnection.Emby ?: error("This playback isn't from Emby.")
+        check(Session.accountConnection.value === connection) { "Playback account changed." }
+        require(index in request.items.indices) { "The queue has no item at $index." }
+        return request.copy(
+            selectedIndex = index,
+            stream = stream(
+                connection = connection,
+                entry = request.items[index],
+            ),
+        )
+    }
+
+    private fun stream(
+        connection: AccountConnection.Emby,
+        entry: PlaybackItem,
+    ): PlaybackStream {
+        val extension = entry.container?.substringBefore(',')?.ifBlank { null } ?: "mkv"
+        return PlaybackStream(
+            url = buildUrl(
+                connection.baseUrl,
+                "/Videos/${entry.id}/stream.$extension",
+                mapOf(
+                    "Static" to "true",
+                    "DeviceId" to Session.deviceId,
+                ),
+            ).toString(),
+            headers = mapOf(TOKEN_HEADER to connection.accessToken),
             sessionId = Uuid.random().toString(),
         )
     }
@@ -353,18 +374,6 @@ class RemoteEmbyRepository(
 		),
 	).toString()
 	
-	override fun streamUrl(item: MediaItem): String {
-		val extension = item.container?.substringBefore(',')?.ifBlank { null } ?: "mkv"
-		return buildUrl(
-			Session.serverUrl,
-			"/Videos/${item.id}/stream.$extension",
-			mapOf(
-				"Static" to "true",
-				"DeviceId" to Session.deviceId,
-			),
-		).toString()
-	}
-	
 	override suspend fun toggleFavorite(itemId: String, isFavorite: Boolean) {
 		safeApiCall {
 			if (isFavorite) {
@@ -391,12 +400,12 @@ class RemoteEmbyRepository(
         event: PlaybackEvent,
         isPaused: Boolean,
     ) {
-        check(request.serverUrl == Session.serverUrl && request.userId == Session.userId &&
-            request.accessToken == Session.accessToken) { "Playback account changed." }
+        val connection = request.connection as? AccountConnection.Emby ?: error("This playback isn't from Emby.")
+        check(Session.accountConnection.value === connection) { "Playback account changed." }
         val report = EmbyPlaybackReport(
             itemId = request.item.id,
             positionTicks = EmbyModelMapper.ticks(duration = position),
-            playSessionId = request.sessionId,
+            playSessionId = request.stream.sessionId,
             isPaused = isPaused,
         )
         val path = when (event) {
@@ -404,9 +413,9 @@ class RemoteEmbyRepository(
             PlaybackEvent.Progress -> "/Sessions/Playing/Progress"
             PlaybackEvent.Stopped -> "/Sessions/Playing/Stopped"
         }
-        val response = httpClient.post(urlString = buildUrl(base = request.serverUrl, path = path, qParameters = emptyMap()).toString()) {
+        val response = httpClient.post(urlString = buildUrl(base = connection.baseUrl, path = path, qParameters = emptyMap()).toString()) {
             attributes.put(key = DONT_INTERCEPT, value = true)
-            header("X-Emby-Token", request.accessToken)
+            header(TOKEN_HEADER, connection.accessToken)
             setBody(body = report)
         }
         check(response.status.isSuccess()) { "The server did not accept playback progress." }
@@ -414,7 +423,8 @@ class RemoteEmbyRepository(
     }
 
 	private companion object {
-		
+        const val TOKEN_HEADER = "X-Emby-Token"
+
 		const val ITEM_FIELDS = "Overview,ProductionYear,CommunityRating,OfficialRating,RunTimeTicks,Genres,MediaSources,MediaStreams,ParentId,PrimaryImageAspectRatio"
 	}
 }

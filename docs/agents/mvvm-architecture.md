@@ -129,6 +129,12 @@ Domain decisions confirmed with the user:
   - `PluginCatalogRepository` applies EmbyEx's defaults for missing features, and `PluginModelMapper` maps SDK models onto the domain models, through `PluginTrustPolicy`.
   - A missing feature without a default is hidden, never shown as empty: without `FAVORITES` the Favorites row is left out of Home (confirmed with the user on 2026-12-21).
   - Plugin events are subscribed with playback (checkpoint 4, step 6), not for catalogue screens, so a plugin isn't kept running while Home is open (confirmed with the user on 2026-12-21).
+- **Playback** (confirmed with the user on 2026-12-22):
+  - A `PlaybackRequest` holds its queue, a `PlaybackStream` for the selected item only, and the `AccountConnection` that started it. `MediaRepository.playAt` makes the stream for another item, because a plugin's stream can expire. Emby builds its address locally, so it works as before.
+  - Playback calls go to the account that started the request, and fail once another account is active.
+  - The resume point goes to the plugin as `startPosition`, a hint: the player seeks to it itself.
+  - Stream headers go only to the stream. Artwork headers travel separately (`PlaybackItem.artworkHeaders`, `PlayerSource.artworkHeaders`), because a plugin's artwork can be on another host.
+  - Without `PROGRESS`, progress isn't reported and nothing is kept locally, as the plan's feature table says.
 - **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
 
 ## Sources

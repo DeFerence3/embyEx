@@ -117,6 +117,9 @@ EmbyEx builds the up-next queue itself, from the season's episodes.
   - URLs must be absolute `http` or `https`, with no spaces.
   - Header names and values must not contain line breaks.
   - In lists, EmbyEx drops entries that break these rules and keeps the rest. A single result that breaks them (an item, a ticket, playback info) fails the call.
+- **Playback.** EmbyEx calls `resolvePlayback` each time an item starts playing, including the next episode, and never reuses a ticket.
+  - `startPosition` is a hint for servers that transcode. The stream's timeline must still begin at the item's start, because EmbyEx seeks to the position itself.
+  - Without `PROGRESS`, EmbyEx doesn't report playback and keeps no progress of its own for the account.
 - **Events.** Call `notifyChanged(accountId)` when server content changes, and `notifyAccountInvalid(accountId)` when credentials stop working.
 
 ## Versioning
