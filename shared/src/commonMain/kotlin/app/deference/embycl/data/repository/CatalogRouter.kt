@@ -3,18 +3,18 @@ package app.deference.embycl.data.repository
 import app.deference.embycl.data.repository.plugin.PluginCallException
 import app.deference.embycl.data.repository.plugin.PluginCatalogRepository
 import app.deference.embycl.data.repository.plugin.PluginFailure
-import app.deference.embycl.domain.model.EmbyHome
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyItemsResult
-import app.deference.embycl.domain.model.EmbyPlaybackEvent
-import app.deference.embycl.domain.model.EmbyPlaybackRequest
+import app.deference.embycl.domain.model.MediaHome
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.MediaItemsResult
+import app.deference.embycl.domain.model.PlaybackEvent
+import app.deference.embycl.domain.model.PlaybackRequest
 import app.deference.embycl.domain.model.ServerDetails
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
 import app.deference.embycl.domain.repository.DownloadEnvironment
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.Single
 import kotlin.time.Duration
@@ -22,24 +22,24 @@ import kotlin.time.Duration
 /**
  * Sends each catalogue call to the server of the signed-in account: its plugin
  * for a plugin account, Emby otherwise. With no connection the call goes to
- * Emby, exactly as before plugins existed; `EmbyRepositoryImpl` only reaches a
+ * Emby, exactly as before plugins existed; `MediaRepositoryImpl` only reaches a
  * server while a connection exists.
  */
-// Bound to itself only: `EmbyRepositoryImpl` is the app's `EmbyRepository`.
+// Bound to itself only: `MediaRepositoryImpl` is the app's `MediaRepository`.
 @Single(binds = [CatalogRouter::class])
 internal class CatalogRouter(
     private val emby: RemoteEmbyRepository,
     private val plugins: PluginCatalogRepository,
     private val environment: DownloadEnvironment,
-) : EmbyRepository {
+) : MediaRepository {
     override val changes: Flow<Unit> = emby.changes
 
-    override suspend fun play(item: EmbyItem): EmbyPlaybackRequest {
+    override suspend fun play(item: MediaItem): PlaybackRequest {
         pluginAccount() ?: return emby.play(item = item)
         throw playbackNotYetSupported()
     }
 
-    override suspend fun playFromServer(item: EmbyItem): EmbyPlaybackRequest {
+    override suspend fun playFromServer(item: MediaItem): PlaybackRequest {
         // Emby always streams from the server here: its playFromServer is the default, play.
         pluginAccount() ?: return emby.play(item = item)
         throw playbackNotYetSupported()
@@ -50,7 +50,7 @@ internal class CatalogRouter(
         return plugins.serverInfo(account = account)
     }
 
-    override suspend fun home(layout: HomeLayoutPrefs): EmbyHome {
+    override suspend fun home(layout: HomeLayoutPrefs): MediaHome {
         val account = pluginAccount() ?: return emby.home(layout = layout)
         return plugins.home(
             account = account,
@@ -88,7 +88,7 @@ internal class CatalogRouter(
         )
     }
 
-    override suspend fun libraries(): List<EmbyItem> {
+    override suspend fun libraries(): List<MediaItem> {
         val account = pluginAccount() ?: return emby.libraries()
         return plugins.libraries(account = account)
     }
@@ -96,7 +96,7 @@ internal class CatalogRouter(
     override suspend fun items(
         parentId: String,
         startIndex: Int,
-    ): EmbyItemsResult {
+    ): MediaItemsResult {
         val account = pluginAccount() ?: return emby.items(
             parentId = parentId,
             startIndex = startIndex,
@@ -108,7 +108,7 @@ internal class CatalogRouter(
         )
     }
 
-    override suspend fun search(term: String): List<EmbyItem> {
+    override suspend fun search(term: String): List<MediaItem> {
         val account = pluginAccount() ?: return emby.search(term = term)
         return plugins.search(
             account = account,
@@ -116,7 +116,7 @@ internal class CatalogRouter(
         )
     }
 
-    override suspend fun item(id: String): EmbyItem {
+    override suspend fun item(id: String): MediaItem {
         val account = pluginAccount() ?: return emby.item(id = id)
         return plugins.item(
             account = account,
@@ -127,7 +127,7 @@ internal class CatalogRouter(
     /** The plugin account's picture comes with the image client changes in step 5. */
     override fun userImageUrl(): String = if (pluginAccount() == null) emby.userImageUrl() else ""
 
-    override fun streamUrl(item: EmbyItem): String {
+    override fun streamUrl(item: MediaItem): String {
         pluginAccount() ?: return emby.streamUrl(item = item)
         throw playbackNotYetSupported()
     }
@@ -163,9 +163,9 @@ internal class CatalogRouter(
     }
 
     override suspend fun reportPlayback(
-        request: EmbyPlaybackRequest,
+        request: PlaybackRequest,
         position: Duration,
-        event: EmbyPlaybackEvent,
+        event: PlaybackEvent,
         isPaused: Boolean,
     ) {
         pluginAccount() ?: return emby.reportPlayback(
@@ -177,9 +177,9 @@ internal class CatalogRouter(
         throw playbackNotYetSupported()
     }
 
-    private fun pluginAccount(): DownloadConnection.Plugin? = when (val connection = environment.connection.value) {
-        is DownloadConnection.Plugin -> connection
-        is DownloadConnection.Emby, null -> null
+    private fun pluginAccount(): AccountConnection.Plugin? = when (val connection = environment.connection.value) {
+        is AccountConnection.Plugin -> connection
+        is AccountConnection.Emby, null -> null
     }
 
     // Plugin playback and progress arrive in the next step of this checkpoint, before any UI can sign in with a plugin.

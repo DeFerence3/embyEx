@@ -2,17 +2,17 @@ package app.deference.embycl.data.remote.emby
 
 import app.deference.embycl.domain.model.Artwork
 import app.deference.embycl.domain.model.ArtworkKind
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyItemsResult
-import app.deference.embycl.domain.model.EmbyMediaSource
-import app.deference.embycl.domain.model.EmbyMediaStream
-import app.deference.embycl.domain.model.EmbyPerson
-import app.deference.embycl.domain.model.EmbyUserData
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.domain.model.LibraryKind
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.MediaItemsResult
+import app.deference.embycl.domain.model.MediaSource
+import app.deference.embycl.domain.model.MediaStream
+import app.deference.embycl.domain.model.Person
 import app.deference.embycl.domain.model.PersonKind
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.StreamKind
+import app.deference.embycl.domain.model.UserData
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 
@@ -46,12 +46,12 @@ internal object EmbyModelMapper {
         httpPort = info.httpPort?.takeIf { it > 0 },
     )
 
-    fun page(result: EmbyItemsResultDto): EmbyItemsResult = EmbyItemsResult(
+    fun page(result: EmbyItemsResultDto): MediaItemsResult = MediaItemsResult(
         items = result.items.map { item(item = it) },
         totalRecordCount = result.totalRecordCount,
     )
 
-    fun item(item: EmbyItemDto): EmbyItem = EmbyItem(
+    fun item(item: EmbyItemDto): MediaItem = MediaItem(
         id = item.id,
         name = item.name,
         kind = itemKind(type = item.type),
@@ -84,7 +84,7 @@ internal object EmbyModelMapper {
      * The snapshot a saved download stores. It keeps everything [item] holds, with Emby's image tags taken from its
      * [EmbyArtwork]; fields only Emby's own checks use, such as the server id, aren't kept.
      */
-    fun itemDto(item: EmbyItem): EmbyItemDto {
+    fun itemDto(item: MediaItem): EmbyItemDto {
         val primary = item.artwork[ArtworkKind.PRIMARY] as? EmbyArtwork
         val backdrop = item.artwork[ArtworkKind.BACKDROP] as? EmbyArtwork
         val logo = item.artwork[ArtworkKind.LOGO] as? EmbyArtwork
@@ -131,7 +131,7 @@ internal object EmbyModelMapper {
         )
     }
 
-    fun userData(userData: EmbyUserDataDto): EmbyUserData = EmbyUserData(
+    fun userData(userData: EmbyUserDataDto): UserData = UserData(
         playbackPosition = duration(ticks = userData.playbackPositionTicks),
         playedPercentage = userData.playedPercentage,
         played = userData.played,
@@ -140,7 +140,7 @@ internal object EmbyModelMapper {
         lastPlayedDate = userData.lastPlayedDate,
     )
 
-    fun userDataDto(userData: EmbyUserData): EmbyUserDataDto = EmbyUserDataDto(
+    fun userDataDto(userData: UserData): EmbyUserDataDto = EmbyUserDataDto(
         playbackPositionTicks = ticks(duration = userData.playbackPosition),
         playedPercentage = userData.playedPercentage,
         played = userData.played,
@@ -149,7 +149,7 @@ internal object EmbyModelMapper {
         lastPlayedDate = userData.lastPlayedDate,
     )
 
-    fun stream(stream: EmbyMediaStreamDto): EmbyMediaStream = EmbyMediaStream(
+    fun stream(stream: EmbyMediaStreamDto): MediaStream = MediaStream(
         kind = streamKind(type = stream.type),
         displayTitle = stream.displayTitle,
         displayLanguage = stream.displayLanguage,
@@ -164,7 +164,7 @@ internal object EmbyModelMapper {
         isForced = stream.isForced,
     )
 
-    fun streamDto(stream: EmbyMediaStream): EmbyMediaStreamDto = EmbyMediaStreamDto(
+    fun streamDto(stream: MediaStream): EmbyMediaStreamDto = EmbyMediaStreamDto(
         type = streamType(kind = stream.kind),
         displayTitle = stream.displayTitle,
         displayLanguage = stream.displayLanguage,
@@ -179,7 +179,7 @@ internal object EmbyModelMapper {
         isForced = stream.isForced,
     )
 
-    fun source(source: EmbyMediaSourceDto): EmbyMediaSource = EmbyMediaSource(
+    fun source(source: EmbyMediaSourceDto): MediaSource = MediaSource(
         id = source.id,
         name = source.name,
         container = source.container,
@@ -196,7 +196,7 @@ internal object EmbyModelMapper {
         maximumValue = MAX_TICKS,
     ) * NANOSECONDS_PER_TICK).nanoseconds
 
-    private fun sourceDto(source: EmbyMediaSource): EmbyMediaSourceDto = EmbyMediaSourceDto(
+    private fun sourceDto(source: MediaSource): EmbyMediaSourceDto = EmbyMediaSourceDto(
         id = source.id,
         name = source.name,
         container = source.container,
@@ -205,10 +205,10 @@ internal object EmbyModelMapper {
         mediaStreams = source.mediaStreams.map { streamDto(stream = it) },
     )
 
-    private fun person(person: EmbyPersonDto): EmbyPerson {
+    private fun person(person: EmbyPersonDto): Person {
         val id = person.id
         val tag = person.primaryImageTag
-        return EmbyPerson(
+        return Person(
             name = person.name,
             role = person.role,
             kind = personKind(type = person.type),
@@ -225,7 +225,7 @@ internal object EmbyModelMapper {
         )
     }
 
-    private fun personDto(person: EmbyPerson): EmbyPersonDto = EmbyPersonDto(
+    private fun personDto(person: Person): EmbyPersonDto = EmbyPersonDto(
         name = person.name,
         role = person.role,
         type = personType(kind = person.kind),

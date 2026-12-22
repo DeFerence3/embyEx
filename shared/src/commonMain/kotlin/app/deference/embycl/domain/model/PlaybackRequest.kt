@@ -1,7 +1,7 @@
 package app.deference.embycl.domain.model
 
-data class EmbyPlaybackRequest(
-    val items: List<EmbyPlaybackItem>,
+data class PlaybackRequest(
+    val items: List<PlaybackItem>,
     val selectedIndex: Int,
     /** HTTP headers the player sends with every stream URL in [items]. They can hold credentials: never log them. */
     val streamHeaders: Map<String, String>,
@@ -11,7 +11,7 @@ data class EmbyPlaybackRequest(
     val accessToken: String,
     val sessionId: String,
 ) {
-    val item: EmbyPlaybackItem get() = items[selectedIndex]
+    val item: PlaybackItem get() = items[selectedIndex]
 
-    override fun toString(): String = "EmbyPlaybackRequest(sessionId=$sessionId)"
+    override fun toString(): String = "PlaybackRequest(sessionId=$sessionId)"
 }

@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.core.utils.Log
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.ui.Screen
 import app.deference.embycl.ui.core.LocalNavigator
@@ -38,7 +38,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Serializable
-data class EmbyLibraryScreen(val id: String, val title: String) : Screen {
+data class LibraryScreen(val id: String, val title: String) : Screen {
 
 	@Composable
 	override fun Content() {
@@ -62,7 +62,7 @@ fun LibraryContent(
 	state: LibraryState,
 	onAction: (LibraryAction) -> Unit,
 	onBack: () -> Unit = {},
-	onItemClick: (EmbyItem) -> Unit = {},
+	onItemClick: (MediaItem) -> Unit = {},
 ) {
 	Scaffold(
 		topBar = {

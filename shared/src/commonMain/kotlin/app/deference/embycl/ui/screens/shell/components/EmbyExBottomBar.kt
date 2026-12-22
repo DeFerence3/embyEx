@@ -47,8 +47,8 @@ import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
 import app.deference.embycl.ui.core.focusRing
-import app.deference.embycl.ui.screens.downloads.EmbyDownloadsScreen
-import app.deference.embycl.ui.screens.settings.EmbySettingsScreen
+import app.deference.embycl.ui.screens.downloads.DownloadsScreen
+import app.deference.embycl.ui.screens.settings.SettingsScreen
 import app.deference.embycl.ui.screens.shell.EmbyTab
 import coil3.compose.AsyncImage
 import embyex.shared.generated.resources.Res
@@ -131,7 +131,7 @@ fun EmbyExBottomBar(
 							icon = Icons.Default.Download,
 							onClick = {
 								menuExpanded = false
-								navigator.goTo(EmbyDownloadsScreen)
+								navigator.goTo(DownloadsScreen)
 							}
 						),
 						DropDownItem(
@@ -147,7 +147,7 @@ fun EmbyExBottomBar(
 							icon = Icons.Default.Settings,
 							onClick = {
 								menuExpanded = false
-								navigator.goTo(EmbySettingsScreen)
+								navigator.goTo(SettingsScreen)
 							}
 						)
 					),

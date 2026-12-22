@@ -40,7 +40,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.ui.core.components.label
 import embyex.shared.generated.resources.Res
@@ -67,7 +67,7 @@ fun SearchContent(
 	onAction: (SearchAction) -> Unit,
 	modifier: Modifier = Modifier,
 	bottomSpacing: Dp = 0.dp,
-	onItemClick: (EmbyItem) -> Unit,
+	onItemClick: (MediaItem) -> Unit,
 ) {
 	val focusRequester = remember { FocusRequester() }
 	val focusManager = LocalFocusManager.current
@@ -167,8 +167,8 @@ fun SearchContent(
 @Composable
 fun SearchResultItem(
 	type: ItemKind,
-	results: List<EmbyItem>,
-	onItemClick: (EmbyItem) -> Unit
+	results: List<MediaItem>,
+	onItemClick: (MediaItem) -> Unit
 ) {
 	val configuration = LocalDeviceConfiguration.current
 	when(type){

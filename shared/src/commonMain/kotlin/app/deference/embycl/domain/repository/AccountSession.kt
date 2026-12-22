@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
  * The app's single active account, as screens see it. Plugin and Emby accounts
  * look alike here; only [address] is Emby-only and blank for plugin accounts.
  */
-interface OfflineUiSession {
+interface AccountSession {
     /** True while browsing saved files without an account. */
     val localFiles: StateFlow<Boolean>
     val browsingLocalFiles: Boolean get() = localFiles.value
@@ -22,11 +22,11 @@ interface OfflineUiSession {
     fun acceptAddress(address: String)
     fun browseLocalFiles()
     fun signOut()
-    fun expire(connection: DownloadConnection)
+    fun expire(connection: AccountConnection)
 }
 
 enum class OfflineServerResult { CONNECTED, SIGN_IN_REQUIRED, WRONG_SERVER, UNAVAILABLE }
 /** Probes a server address. Emby accounts only: plugin accounts have no address. */
 interface OfflineServerConnector {
-    suspend fun verify(account: OfflineAccountKey, address: String, connection: DownloadConnection.Emby?): OfflineServerResult
+    suspend fun verify(account: OfflineAccountKey, address: String, connection: AccountConnection.Emby?): OfflineServerResult
 }

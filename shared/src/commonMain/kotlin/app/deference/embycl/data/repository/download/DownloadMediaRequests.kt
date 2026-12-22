@@ -1,6 +1,6 @@
 package app.deference.embycl.data.repository.download
 
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.DownloadKey
 import io.ktor.client.request.HttpRequestBuilder
 
@@ -12,7 +12,7 @@ internal interface DownloadMediaRequests {
      * Throws [IllegalArgumentException] when [key] belongs to another account.
      */
     suspend fun media(
-        connection: DownloadConnection,
+        connection: AccountConnection,
         key: DownloadKey,
     ): HttpRequestBuilder
 }

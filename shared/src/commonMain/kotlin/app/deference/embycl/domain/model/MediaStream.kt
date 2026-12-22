@@ -1,6 +1,6 @@
 package app.deference.embycl.domain.model
 
-data class EmbyMediaStream(
+data class MediaStream(
     val kind: StreamKind = StreamKind.UNKNOWN,
     val displayTitle: String? = null,
     val displayLanguage: String? = null,

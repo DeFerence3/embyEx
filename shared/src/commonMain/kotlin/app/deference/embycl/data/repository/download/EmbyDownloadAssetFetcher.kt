@@ -50,12 +50,12 @@ class EmbyDownloadAssetFetcher(
         val states = repository.observeAssets(download.task.key).first().associateBy { it.id }
         return targets(download).any { states[it.target.id]?.state in setOf(null, OfflineAssetState.PENDING) }
     }
-    override suspend fun fetch(connection: DownloadConnection, download: StoredDownload) {
+    override suspend fun fetch(connection: AccountConnection, download: StoredDownload) {
         require(download.task.key.accountKey() == OfflineAccountKey(connection.serverId, connection.userId))
         val emby = when (connection) {
-            is DownloadConnection.Emby -> connection
+            is AccountConnection.Emby -> connection
             // Plugin accounts fetch artwork and subtitles through their plugin, which comes with offline parity.
-            is DownloadConnection.Plugin -> return
+            is AccountConnection.Plugin -> return
         }
         if (!download.isLocallyAvailable) return
         val states = repository.observeAssets(download.task.key).first().associateBy { it.id }

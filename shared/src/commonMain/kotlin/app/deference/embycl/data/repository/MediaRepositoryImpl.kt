@@ -4,21 +4,21 @@ import app.deference.embycl.core.session.Session
 import app.deference.embycl.data.local.database.OfflineStorage
 import app.deference.embycl.data.repository.download.OfflinePlaybackCoordinator
 import app.deference.embycl.domain.model.ArtworkKind
-import app.deference.embycl.domain.model.EmbyHome
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyItemsResult
-import app.deference.embycl.domain.model.EmbyPlaybackRequest
-import app.deference.embycl.domain.model.EmbyUserData
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.domain.model.LibraryKind
+import app.deference.embycl.domain.model.MediaHome
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.MediaItemsResult
+import app.deference.embycl.domain.model.PlaybackRequest
 import app.deference.embycl.domain.model.ServerDetails
+import app.deference.embycl.domain.model.UserData
 import app.deference.embycl.domain.model.download.LocalPlaybackOutcome
 import app.deference.embycl.domain.model.download.StoredDownload
 import app.deference.embycl.domain.model.download.mediaKey
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.MediaRepository
 import app.deference.embycl.domain.repository.OfflineRepository
 import app.deference.embycl.domain.repository.OfflineStorageException
 import app.deference.embycl.domain.repository.OfflineStorageFailure
@@ -40,13 +40,13 @@ import kotlin.time.Duration
 
 /** The catalogue boundary: screens consume the same models regardless of their source. [remote] picks Emby or the account's plugin. */
 @OptIn(ExperimentalCoroutinesApi::class)
-@Single(binds = [EmbyRepository::class])
-internal class EmbyRepositoryImpl(
+@Single(binds = [MediaRepository::class])
+internal class MediaRepositoryImpl(
     private val remote: CatalogRouter,
     private val offline: OfflineRepository,
     private val storage: OfflineStorage,
     private val playback: OfflinePlaybackCoordinator,
-) : EmbyRepository by remote {
+) : MediaRepository by remote {
     private val accounts = combine(Session.browseLocalFiles, Session.offlineAccount, offline.observeAccounts()) { local, selected, saved ->
         if (local) saved else listOfNotNull(selected)
     }.distinctUntilChanged()
@@ -60,7 +60,7 @@ internal class EmbyRepositoryImpl(
                     }) { Unit }
                 }
             }) { Unit }
-        }, Session.browseLocalFiles, Session.downloadConnection, Session.isConnected,
+        }, Session.browseLocalFiles, Session.accountConnection, Session.isConnected,
     ) { _, _, _, _ -> })
 
     private suspend fun rows(): List<StoredDownload> = accounts.first().flatMap { account ->
@@ -82,7 +82,7 @@ internal class EmbyRepositoryImpl(
         e.reason == OfflineStorageFailure.BUSY && playback.request.value?.downloadId == row.id
     }
 
-    private suspend fun decorate(item: EmbyItem, row: StoredDownload?, local: Boolean): EmbyItem {
+    private suspend fun decorate(item: MediaItem, row: StoredDownload?, local: Boolean): MediaItem {
         if (row == null || !available(row)) return item.withServerArtwork(local = local).copy(isAvailableOffline = false)
         val images = buildMap {
             for ((asset, kind) in listOf("poster" to ArtworkKind.PRIMARY, "backdrop" to ArtworkKind.BACKDROP, "logo" to ArtworkKind.LOGO)) {
@@ -92,7 +92,7 @@ internal class EmbyRepositoryImpl(
         }
         val progress = offline.observePlayback(row.task.key.mediaKey()).first()
         val userData = if (progress != null && (local || progress.revision > progress.acknowledgedRevision))
-            (item.userData ?: EmbyUserData()).copy(playbackPosition = progress.position, played = progress.played)
+            (item.userData ?: UserData()).copy(playbackPosition = progress.position, played = progress.played)
         else item.userData
         val shown = item.withServerArtwork(local = local)
         return shown.copy(isAvailableOffline = true, artwork = shown.artwork + images, userData = userData,
@@ -100,18 +100,18 @@ internal class EmbyRepositoryImpl(
     }
 
     /** Browsing saved files offline shows saved images only, as the server can't be reached. */
-    private fun EmbyItem.withServerArtwork(local: Boolean): EmbyItem = if (local) {
+    private fun MediaItem.withServerArtwork(local: Boolean): MediaItem = if (local) {
         copy(artwork = emptyMap(), people = people.map { it.copy(artwork = null) })
     } else {
         this
     }
 
-    private suspend fun mark(items: List<EmbyItem>): List<EmbyItem> {
+    private suspend fun mark(items: List<MediaItem>): List<MediaItem> {
         val saved = rows().groupBy { it.task.key.itemId }
         return items.map { item -> decorate(item, saved[item.id]?.firstOrNull { available(it) }, false) }
     }
 
-    private suspend fun catalogue(): List<EmbyItem> = rows().filter { available(it) }
+    private suspend fun catalogue(): List<MediaItem> = rows().filter { available(it) }
         .distinctBy { it.task.key.mediaKey() }.map { row ->
             val item = row.media.item
             decorate(item.copy(id = itemId(row),
@@ -120,14 +120,14 @@ internal class EmbyRepositoryImpl(
                 seasonId = item.seasonId?.let { folderId(row, it) }), row, true)
         }
 
-    private fun libraries(items: List<EmbyItem>): List<EmbyItem> = listOf(
+    private fun libraries(items: List<MediaItem>): List<MediaItem> = listOf(
         Triple("local-library:movies", "Movies", LibraryKind.MOVIES),
         Triple("local-library:tv", "TV shows", LibraryKind.TV_SHOWS),
         Triple("local-library:videos", "Videos", LibraryKind.HOME_VIDEOS),
     ).filter { (id, _, _) -> items.any { libraryId(it) == id } }
-        .map { (id, name, collection) -> EmbyItem(id, name, kind = ItemKind.LIBRARY, isFolder = true, libraryKind = collection) }
+        .map { (id, name, collection) -> MediaItem(id, name, kind = ItemKind.LIBRARY, isFolder = true, libraryKind = collection) }
 
-    private fun libraryId(item: EmbyItem) = when (item.kind) {
+    private fun libraryId(item: MediaItem) = when (item.kind) {
         ItemKind.MOVIE -> "local-library:movies"
         ItemKind.EPISODE -> "local-library:tv"
         ItemKind.SERIES,
@@ -140,7 +140,7 @@ internal class EmbyRepositoryImpl(
         -> "local-library:videos"
     }
 
-    private fun children(parentId: String, items: List<EmbyItem>): List<EmbyItem> {
+    private fun children(parentId: String, items: List<MediaItem>): List<MediaItem> {
         val matches = items.filter { libraryId(it) == parentId || it.parentId == parentId || it.seriesId == parentId || it.seasonId == parentId }
         return matches.map { item ->
             when {
@@ -148,11 +148,11 @@ internal class EmbyRepositoryImpl(
                 parentId == item.seriesId && item.seasonId != null -> item.copy(id = item.seasonId, name = item.seasonName ?: "Season ${item.parentIndexNumber ?: 1}", kind = ItemKind.SEASON, isFolder = true)
                 else -> item
             }
-        }.distinctBy { it.id }.sortedWith(compareBy<EmbyItem> { it.parentIndexNumber ?: 0 }.thenBy { it.indexNumber ?: 0 }.thenBy { it.name.lowercase() })
+        }.distinctBy { it.id }.sortedWith(compareBy<MediaItem> { it.parentIndexNumber ?: 0 }.thenBy { it.indexNumber ?: 0 }.thenBy { it.name.lowercase() })
     }
 
     private suspend fun <T> read(local: suspend () -> T, server: suspend () -> T): T {
-        if (Session.browseLocalFiles.value || Session.downloadConnection.value == null || !Session.isConnected.value) return local()
+        if (Session.browseLocalFiles.value || Session.accountConnection.value == null || !Session.isConnected.value) return local()
         val account = Session.offlineAccount.value?.key
         return try {
             val result = server()
@@ -168,9 +168,9 @@ internal class EmbyRepositoryImpl(
         }
     }
 
-    override suspend fun home(layout: HomeLayoutPrefs): EmbyHome = read(local = {
+    override suspend fun home(layout: HomeLayoutPrefs): MediaHome = read(local = {
         val items = catalogue()
-        EmbyHome(
+        MediaHome(
             libraries = libraries(items),
             sections = mapOf(
                 HomeSectionId.ContinueWatching to localSection(items = items.inProgress()),
@@ -204,13 +204,13 @@ internal class EmbyRepositoryImpl(
     }
 
     override suspend fun hideFromResume(itemId: String, hide: Boolean) {
-        check(!Session.browseLocalFiles.value && Session.downloadConnection.value != null && Session.isConnected.value) { "Connect to your server to change Continue watching." }
+        check(!Session.browseLocalFiles.value && Session.accountConnection.value != null && Session.isConnected.value) { "Connect to your server to change Continue watching." }
         remote.hideFromResume(itemId = itemId, hide = hide)
     }
 
-    private fun List<EmbyItem>.inProgress(): List<EmbyItem> = filter { (it.userData?.playbackPosition ?: Duration.ZERO) > Duration.ZERO && it.userData?.played != true }
+    private fun List<MediaItem>.inProgress(): List<MediaItem> = filter { (it.userData?.playbackPosition ?: Duration.ZERO) > Duration.ZERO && it.userData?.played != true }
 
-    private fun localSection(items: List<EmbyItem>): HomeSectionResult = HomeSectionResult.Loaded(
+    private fun localSection(items: List<MediaItem>): HomeSectionResult = HomeSectionResult.Loaded(
         items = items,
         total = items.size,
     )
@@ -219,28 +219,28 @@ internal class EmbyRepositoryImpl(
         is HomeSectionResult.Loaded -> copy(items = mark(items))
         HomeSectionResult.Failed -> this
     }
-    override suspend fun libraries(): List<EmbyItem> = read({ libraries(catalogue()) }) { remote.libraries() }
-    override suspend fun items(parentId: String, startIndex: Int): EmbyItemsResult {
-        suspend fun local(): EmbyItemsResult {
+    override suspend fun libraries(): List<MediaItem> = read({ libraries(catalogue()) }) { remote.libraries() }
+    override suspend fun items(parentId: String, startIndex: Int): MediaItemsResult {
+        suspend fun local(): MediaItemsResult {
             val items = children(parentId, catalogue())
-            return EmbyItemsResult(items.drop(startIndex.coerceAtLeast(0)).take(100), items.size)
+            return MediaItemsResult(items.drop(startIndex.coerceAtLeast(0)).take(100), items.size)
         }
         if (parentId.startsWith("local-")) return local()
         return read({ local() }) { remote.items(parentId, startIndex).let { it.copy(items = mark(it.items)) } }
     }
-    override suspend fun search(term: String): List<EmbyItem> {
+    override suspend fun search(term: String): List<MediaItem> {
         if (term.isBlank()) return emptyList()
         return read({ catalogue().filter { it.name.contains(term.trim(), true) || it.seriesName?.contains(term.trim(), true) == true } }) { mark(remote.search(term)) }
     }
-    override suspend fun item(id: String): EmbyItem {
+    override suspend fun item(id: String): MediaItem {
         suspend fun local() = catalogue().firstOrNull { it.id == id } ?: error("This item is not available on this device.")
         if (id.startsWith("local-media:")) return local()
         return read({ local() }) { mark(listOf(remote.item(id))).single() }
     }
-    override suspend fun play(item: EmbyItem): EmbyPlaybackRequest? {
+    override suspend fun play(item: MediaItem): PlaybackRequest? {
         val row = rows().firstOrNull { itemId(it) == item.id && available(it) }
         if (row == null) {
-            check(!Session.browseLocalFiles.value && Session.downloadConnection.value != null && Session.isConnected.value) { "This media is no longer available on this device." }
+            check(!Session.browseLocalFiles.value && Session.accountConnection.value != null && Session.isConnected.value) { "This media is no longer available on this device." }
             return remote.play(item)
         }
         when (playback.play(row.task.key, row.id)) {
@@ -249,24 +249,24 @@ internal class EmbyRepositoryImpl(
         }
         return null
     }
-    override suspend fun playFromServer(item: EmbyItem): EmbyPlaybackRequest {
-        check(!Session.browseLocalFiles.value && Session.downloadConnection.value != null && Session.isConnected.value) { "Connect to your server to play from it." }
+    override suspend fun playFromServer(item: MediaItem): PlaybackRequest {
+        check(!Session.browseLocalFiles.value && Session.accountConnection.value != null && Session.isConnected.value) { "Connect to your server to play from it." }
         return remote.play(item)
     }
     override suspend fun serverInfo(): ServerDetails {
-        check(!Session.browseLocalFiles.value && Session.downloadConnection.value != null) { "No server is connected." }
+        check(!Session.browseLocalFiles.value && Session.accountConnection.value != null) { "No server is connected." }
         return remote.serverInfo()
     }
-    override fun userImageUrl(): String = if (Session.browseLocalFiles.value || Session.downloadConnection.value == null) "" else remote.userImageUrl()
+    override fun userImageUrl(): String = if (Session.browseLocalFiles.value || Session.accountConnection.value == null) "" else remote.userImageUrl()
     override suspend fun toggleFavorite(itemId: String, isFavorite: Boolean) {
-        check(!Session.browseLocalFiles.value && Session.downloadConnection.value != null && Session.isConnected.value) { "Connect to your server to change favorites." }
+        check(!Session.browseLocalFiles.value && Session.accountConnection.value != null && Session.isConnected.value) { "Connect to your server to change favorites." }
         remote.toggleFavorite(itemId, isFavorite)
     }
     override suspend fun togglePlayed(itemId: String, isPlayed: Boolean) {
         val row = rows().firstOrNull { itemId(it) == itemId }
         if (row != null) offline.savePlayback(row.task.key.mediaKey(), Duration.ZERO, isPlayed)
         else {
-            check(!Session.browseLocalFiles.value && Session.downloadConnection.value != null && Session.isConnected.value) { "This item is not available." }
+            check(!Session.browseLocalFiles.value && Session.accountConnection.value != null && Session.isConnected.value) { "This item is not available." }
             remote.togglePlayed(itemId, isPlayed)
         }
     }

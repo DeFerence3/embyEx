@@ -2,7 +2,7 @@ package app.deference.embycl.ui.screens.libraries
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import org.koin.core.annotation.KoinViewModel
 
 @KoinViewModel
-class LibrariesViewModel(private val repository: EmbyRepository) : ViewModel() {
+class LibrariesViewModel(private val repository: MediaRepository) : ViewModel() {
 	
 	private val _state = MutableStateFlow(LibrariesState())
 	val state = _state.asStateFlow()

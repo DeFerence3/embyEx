@@ -1,12 +1,12 @@
 package app.deference.embycl.ui.screens
 
-import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.ItemKind
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.ui.core.nav.Navigator
-import app.deference.embycl.ui.screens.details.EmbyDetailsScreen
-import app.deference.embycl.ui.screens.library.EmbyLibraryScreen
+import app.deference.embycl.ui.screens.details.DetailsScreen
+import app.deference.embycl.ui.screens.library.LibraryScreen
 
-fun openItem(item: EmbyItem, backStack: Navigator) {
+fun openItem(item: MediaItem, backStack: Navigator) {
 	backStack.openItem(
 		id = item.id,
 		name = item.name,
@@ -22,9 +22,9 @@ fun Navigator.openItem(
 	isFolder: Boolean
 ) {
 	if (isFolder || kind.opensAsLibrary()) {
-		this.goTo(EmbyLibraryScreen(id, name))
+		this.goTo(LibraryScreen(id, name))
 	} else {
-		this.goTo(EmbyDetailsScreen(id))
+		this.goTo(DetailsScreen(id))
 	}
 }
 

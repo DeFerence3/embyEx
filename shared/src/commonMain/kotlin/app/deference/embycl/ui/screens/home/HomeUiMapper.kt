@@ -1,8 +1,8 @@
 package app.deference.embycl.ui.screens.home
 
 import app.deference.embycl.domain.model.ArtworkKind
-import app.deference.embycl.domain.model.EmbyHome
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaHome
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
@@ -19,7 +19,7 @@ import kotlin.time.Duration
 private const val CARD_IMAGE_WIDTH = 600
 private const val JUST_ADDED_LIMIT = 12
 
-internal fun EmbyHome.toContentUi(
+internal fun MediaHome.toContentUi(
     layout: HomeLayoutPrefs,
     previous: HomeSpotlightUi?,
 ): HomeContentUi {
@@ -95,7 +95,7 @@ private fun spotlightOf(
     )
 }
 
-internal fun EmbyItem.toCardUi(inContinueWatching: Boolean): HomeCardUi {
+internal fun MediaItem.toCardUi(inContinueWatching: Boolean): HomeCardUi {
     val data = userData
     val position = data?.playbackPosition ?: Duration.ZERO
     val inProgress = position.isPositive() && data?.played != true
@@ -153,10 +153,10 @@ internal fun HomeContentUi.withoutInProgress(itemId: String): HomeContentUi {
     )
 }
 
-internal fun EmbyHome.withSection(
+internal fun MediaHome.withSection(
     id: HomeSectionId,
     result: HomeSectionResult,
-): EmbyHome = copy(sections = sections + (id to result))
+): MediaHome = copy(sections = sections + (id to result))
 
 internal fun HomeContentUi.findCard(itemId: String): HomeCardUi? =
     spotlight?.items?.firstOrNull { it.id == itemId }

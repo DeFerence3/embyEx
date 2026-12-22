@@ -38,14 +38,14 @@ class EmbyDownloadSourceResolver(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun resolve(
-        connection: DownloadConnection,
+        connection: AccountConnection,
         itemId: String,
         mediaSourceId: String?,
     ): DownloadResolution = try {
         when (connection) {
-            is DownloadConnection.Emby -> resolveChecked(connection, itemId, mediaSourceId)
+            is AccountConnection.Emby -> resolveChecked(connection, itemId, mediaSourceId)
             // Emby can't serve a plugin account; plugin downloads come with offline parity.
-            is DownloadConnection.Plugin -> DownloadResolution.Rejected(DownloadRejection.UNSUPPORTED_SOURCE)
+            is AccountConnection.Plugin -> DownloadResolution.Rejected(DownloadRejection.UNSUPPORTED_SOURCE)
         }
     } catch (e: CancellationException) {
         throw e
@@ -62,7 +62,7 @@ class EmbyDownloadSourceResolver(
     }
 
     private suspend fun resolveChecked(
-        connection: DownloadConnection.Emby,
+        connection: AccountConnection.Emby,
         itemId: String,
         mediaSourceId: String?,
     ): DownloadResolution {
@@ -105,7 +105,7 @@ class EmbyDownloadSourceResolver(
     }
 
     private suspend inline fun <reified T> metadata(
-        connection: DownloadConnection.Emby,
+        connection: AccountConnection.Emby,
         vararg segments: String,
         authenticated: Boolean = true,
     ): T {
@@ -120,7 +120,7 @@ class EmbyDownloadSourceResolver(
         }
     }
 
-    private suspend fun probe(connection: DownloadConnection.Emby, source: DownloadSource): DownloadProbe {
+    private suspend fun probe(connection: AccountConnection.Emby, source: DownloadSource): DownloadProbe {
         val request = DownloadRequests.media(connection, source.key).apply {
             header(HttpHeaders.Range, "bytes=0-0")
             timeout { requestTimeoutMillis = 15_000 }
@@ -162,7 +162,7 @@ class EmbyDownloadSourceResolver(
         }
     }
 
-    private fun EmbyMediaSourceDto.toDownloadSource(connection: DownloadConnection, item: EmbyItemDto): DownloadSource? {
+    private fun EmbyMediaSourceDto.toDownloadSource(connection: AccountConnection, item: EmbyItemDto): DownloadSource? {
         val sourceId = id?.takeIf { it.isNotBlank() } ?: return null
         // V1 handles finite originals stored on the Emby server, not live/channel/remote streams.
         if (protocol != "File" || (type != null && type != "Default") || isRemote ||

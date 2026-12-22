@@ -46,7 +46,7 @@ No Android architecture skill exists in Google's set. The architecture rules com
 
 What helps: every ViewModel already depends on the domain interfaces (`EmbyRepository`, `DownloadsRepo`, `HomeLayoutRepository`, `OfflineUiSession`). `EmbyRepositoryImpl` is already an offline decorator around a remote source. If routing is added under those interfaces, **ViewModels need almost no changes**.
 
-**Naming decision:** keep `EmbyItem` and `EmbyRepository` as the app's catalogue model and port in this work. Renaming them to `Media*` is mechanical and is a separate rename-only PR afterwards. Mixing it in would bury the real changes (AGENTS: avoid unrelated rewrites).
+**Naming decision:** keep `EmbyItem` and `EmbyRepository` as the app's catalogue model and port in this work. Renaming them to `Media*` is mechanical and is a separate rename-only PR afterwards. Mixing it in would bury the real changes (AGENTS: avoid unrelated rewrites). Superseded on 2026-12-21: the rename became the last commit of checkpoint 4, step 5.
 
 ---
 
@@ -56,10 +56,10 @@ What helps: every ViewModel already depends on the domain interfaces (`EmbyRepos
 UI (Compose, commonMain)     ViewModels inject the same domain ports as today (+ new PluginsViewModel)
         │
 Domain (commonMain)          existing ports + NEW: Plugin/PluginStatus, PluginCapability,
-        │                    PluginRepository; DownloadConnection becomes sealed (Emby | Plugin)
+        │                    PluginRepository; AccountConnection is sealed (Emby | Plugin)
         │
-Data (commonMain)            EmbyRepositoryImpl (offline decorator, unchanged role)
-                               └─ CatalogRouter : EmbyRepository   ← routes by the active account's backend
+Data (commonMain)            MediaRepositoryImpl (offline decorator, unchanged role)
+                               └─ CatalogRouter : MediaRepository  ← routes by the active account's backend
                                     ├─ RemoteEmbyRepository        (Emby, unchanged)
                                     └─ PluginCatalogRepository ──► PluginBackend (data-source interface, common types)
                              Same pattern for downloads, sync, connection check, layout sync
@@ -123,7 +123,7 @@ Layer rules:
 - `ErrorCodeParcel`: INTERNAL, AUTH_REQUIRED, NOT_FOUND, NETWORK, SERVER, UNSUPPORTED, RATE_LIMITED, WRONG_SERVER, ACCESS_DENIED, RESPONSE_TOO_LARGE, INVALID_REQUEST, TIMEOUT.
 - **Units:** times are in **milliseconds** on the wire (`…Ms`), and EmbyEx converts them to `kotlin.time.Duration`. Ids are opaque strings.
 - **Capabilities** (`PluginCapability`): the SDK supports every feature, but a plugin may not. The host hides unsupported actions instead of failing.
-- **Events** (`IPluginEvents`, oneway): `onChanged(accountId)` and `onAccountInvalid(accountId)`. They feed `EmbyRepository.changes` and auth expiry.
+- **Events** (`IPluginEvents`, oneway): `onChanged(accountId)` and `onAccountInvalid(accountId)`. They feed `MediaRepository.changes` and auth expiry.
 
 **Kotlin API.** The AIDL stays hidden, the way openpgp-api, Shizuku and DashClock hide theirs. The rules are in `docs/agents/plugin-sdk.md`.
 - **Models and requests** are immutable data classes and sealed types in `sdk.model` and `sdk.request`.
@@ -228,7 +228,7 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - `PluginBackend` (common, `internal`) is the one platform-bound data source: `AidlPluginBackend` on Android, `NoPluginBackend` on JVM and iOS (your choice: stubs). `PluginRepositoryImpl` is common, and writes the account through the narrow `PluginAccountSession` port.
    - Revoking the plugin of the active account also signs out (your choice).
    - Reconnection: `OfflineServerConnector` now takes only `DownloadConnection.Emby?`, because only Emby accounts have an address. `OfflineReconnection` verifies plugin accounts through `PluginServerConnector`, which moves checkpoint 6's reconnection item here.
-   - Confirmed with you: routing reads the sealed connection (`DownloadEnvironment.connection`), which already says Emby or Plugin and carries the plugin and account ids. There is no `AccountBackend` type and no `ActiveAccount` provider. `DownloadConnection` is renamed to `AccountConnection` in the rename-only follow-up.
+   - Confirmed with you: routing reads the sealed connection (`DownloadEnvironment.connection`), which already says Emby or Plugin and carries the plugin and account ids. There is no `AccountBackend` type and no `ActiveAccount` provider. `DownloadConnection` was renamed to `AccountConnection` in step 5.
    - Not reachable from the UI until checkpoint 5, so Emby behaviour is unchanged.
 4. Catalogue: done.
    - `CatalogRouter` (bound to itself only) sends each `EmbyRepository` call to `RemoteEmbyRepository`, or to `PluginCatalogRepository` for a plugin connection. With no connection it goes to Emby, as before. `EmbyRepositoryImpl` wraps the router, so the offline decorator and every ViewModel are unchanged.
@@ -256,15 +256,15 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
      - Labels for kinds are Compose resources (`media_kind_*`, `media_library_*`, `search_kind_*`, `media_stream_*`). Cards fall back to the library or item kind when there is no episode, season or year line.
      - `HiddenFromResumeStore` now stores positions in milliseconds. No plugin exists yet, so no stored lists are affected.
      - Done: ViewModels and composables stop reading `Session`. Confirmed with you on 2026-12-22: they read the active account through `OfflineUiSession` (renamed `AccountSession` in the rename commit), and `AuthRepo.signIn` makes an Emby account active, as `PluginRepository.signIn` does for plugins. `SettingsPreferences` and the platform entry points still read `Session`.
-     - Next: the rename-only commit.
+     - Done: the rename-only commit. Confirmed with you on 2026-12-22, it covers every app-owned type: `MediaItem`, `MediaItemsResult`, `MediaHome`, `UserData`, `MediaStream`, `MediaSource`, `Person`, `PlaybackItem`, `PlaybackEvent`, `PlaybackRequest`, `MediaRepository` (`MediaRepositoryImpl`), `AccountConnection`, `AccountSession` (`AccountSessionImpl`), and the screens `DetailsScreen`, `PlayerScreen`, `LibraryScreen`, `SettingsScreen`, `ShellScreen` and `DownloadsScreen`. Player screen types start with `PlayerScreen`, so none shares a name with `:player`'s `PlayerState`. Emby's data classes, Emby sign-in and the app's own name keep theirs. Sections written before this commit use the old names.
 6. Playback and progress, Home layout routing, image client scoping, and plugin events.
    - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.
-- `EmbyPlaybackRequest` carries the account connection, and the Emby credentials move into the Emby branch.
-- **`Session`:** persist `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishDownloadConnection()` emits the right sealed variant. New code reads the connection through `DownloadEnvironment`, not the `Session` object.
-- **Routing:** `CatalogRouter : EmbyRepository` (which `EmbyRepositoryImpl` wraps instead of `RemoteEmbyRepository`), and backend selection for `HomeLayoutRemote`, `DownloadMediaRequests`, `DownloadSourceResolver`, `OfflineSyncRemote` and `OfflineServerConnector`.
+- `PlaybackRequest` carries the account connection, and the Emby credentials move into the Emby branch.
+- **`Session`:** persist `plugin_id` and `plugin_account_id`; add `loginPlugin(...)`; `publishAccountConnection()` emits the right sealed variant. New code reads the connection through `DownloadEnvironment`, not the `Session` object.
+- **Routing:** `CatalogRouter : MediaRepository` (which `MediaRepositoryImpl` wraps instead of `RemoteEmbyRepository`), and backend selection for `HomeLayoutRemote`, `DownloadMediaRequests`, `DownloadSourceResolver`, `OfflineSyncRemote` and `OfflineServerConnector`.
   - Plugin with `HOME_LAYOUT_SYNC` → `PluginHomeLayoutRemote` (get/setHomeLayout; the opaque string is the `HomeLayoutCodec.encode` map as JSON).
   - Plugin without it → no remote, so the layout stays in local preferences and shows `DeviceOnly`.
   - The plugin `DownloadMediaRequests` fetches a fresh `StreamTicket` for each attempt, because tickets expire.
@@ -298,7 +298,7 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
 ### 6. Offline parity for plugin accounts
 - **Account isolation:** the host stores a plugin's `serverId` as `plugin:<pluginId>:<serverId>`. A plugin can never address another account's downloads, and the `DownloadKey` shape stays the same.
 - **Room v1 → v2:** add `backend` (NOT NULL DEFAULT 'emby') and a nullable `pluginId` to `offline_accounts`. Export `schemas/…/2.json` and register the migration in `buildOfflineDatabase()`.
-- **Plugin paths:** source resolution, ticket-based media, subtitle and artwork transfer, and user-data read/write. User data maps to `EmbyUserData`, then to `JsonObject`, so the existing `PlaybackSyncJournal` format stays the same.
+- **Plugin paths:** source resolution, ticket-based media, subtitle and artwork transfer, and user-data read/write. User data maps to `UserData`, then to `JsonObject`, so the existing `PlaybackSyncJournal` format stays the same.
 - **Reconnection:** done in checkpoint 4, step 3: `verifyAccount` replaces the address probe for plugin accounts.
 - **Plugin uninstalled:** saved files stay playable locally, sync pauses, and a banner says why.
 - **WorkManager:** `DownloadWorker` binds through `PluginConnectionManager` with the application context. The foreground worker keeps the plugin process at a usable priority.

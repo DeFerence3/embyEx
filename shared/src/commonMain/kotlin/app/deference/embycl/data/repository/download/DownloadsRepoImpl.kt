@@ -1,18 +1,18 @@
 package app.deference.embycl.data.repository.download
 
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.download.DownloadKey
 import app.deference.embycl.domain.model.download.DownloadRejection
 import app.deference.embycl.domain.model.download.DownloadRequest
 import app.deference.embycl.domain.model.download.DownloadResolution
 import app.deference.embycl.domain.model.download.DownloadResult
 import app.deference.embycl.domain.model.download.accountKey
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.DownloadEnvironment
 import app.deference.embycl.domain.repository.DownloadScheduling
 import app.deference.embycl.domain.repository.DownloadSourceResolver
 import app.deference.embycl.domain.repository.DownloadsRepo
 import app.deference.embycl.domain.repository.OfflineRepository
-import app.deference.embycl.domain.repository.OfflineUiSession
 import kotlinx.coroutines.flow.first
 import org.koin.core.annotation.Single
 
@@ -22,11 +22,11 @@ class DownloadsRepoImpl(
     private val controller: DownloadController,
     private val resolver: DownloadSourceResolver,
     private val environment: DownloadEnvironment,
-    private val session: OfflineUiSession,
+    private val session: AccountSession,
     private val playback: OfflinePlaybackCoordinator,
 ) : DownloadsRepo {
 
-    override suspend fun download(item: EmbyItem): DownloadRequest {
+    override suspend fun download(item: MediaItem): DownloadRequest {
         val connection = environment.connection.value ?: return DownloadRequest.Failed("Sign in again to download. Saved media remains available.")
         if (!session.connected.value) return DownloadRequest.Failed("Connect to your server to download this item.")
         return runCatching {

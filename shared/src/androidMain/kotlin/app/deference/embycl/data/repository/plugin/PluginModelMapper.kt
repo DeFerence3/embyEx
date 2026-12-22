@@ -3,11 +3,11 @@ package app.deference.embycl.data.repository.plugin
 import app.deference.embycl.data.repository.FixedArtwork
 import app.deference.embycl.domain.model.Artwork
 import app.deference.embycl.domain.model.ArtworkKind
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyMediaSource
-import app.deference.embycl.domain.model.EmbyMediaStream
-import app.deference.embycl.domain.model.EmbyPerson
-import app.deference.embycl.domain.model.EmbyUserData
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.MediaSource
+import app.deference.embycl.domain.model.MediaStream
+import app.deference.embycl.domain.model.Person
+import app.deference.embycl.domain.model.UserData
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.domain.model.LibraryKind
 import app.deference.embycl.domain.model.PersonKind
@@ -19,22 +19,22 @@ import app.deference.embyex.plugin.sdk.model.AccountInfo
 import app.deference.embyex.plugin.sdk.model.ArtworkRef
 import app.deference.embyex.plugin.sdk.model.HomeSection
 import app.deference.embyex.plugin.sdk.model.ItemPage
-import app.deference.embyex.plugin.sdk.model.MediaItem
-import app.deference.embyex.plugin.sdk.model.MediaSource
-import app.deference.embyex.plugin.sdk.model.MediaStream
-import app.deference.embyex.plugin.sdk.model.Person
 import app.deference.embyex.plugin.sdk.model.PluginInfo
 import app.deference.embyex.plugin.sdk.model.ServerSummary
-import app.deference.embyex.plugin.sdk.model.UserData
 import app.deference.embyex.plugin.sdk.model.UserStateKind
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import app.deference.embyex.plugin.sdk.model.ArtworkKind as SdkArtworkKind
 import app.deference.embyex.plugin.sdk.model.ItemKind as SdkItemKind
 import app.deference.embyex.plugin.sdk.model.LibraryKind as SdkLibraryKind
+import app.deference.embyex.plugin.sdk.model.MediaItem as SdkMediaItem
+import app.deference.embyex.plugin.sdk.model.MediaSource as SdkMediaSource
+import app.deference.embyex.plugin.sdk.model.MediaStream as SdkMediaStream
+import app.deference.embyex.plugin.sdk.model.Person as SdkPerson
 import app.deference.embyex.plugin.sdk.model.PersonKind as SdkPersonKind
 import app.deference.embyex.plugin.sdk.model.PluginCapability as SdkPluginCapability
 import app.deference.embyex.plugin.sdk.model.StreamKind as SdkStreamKind
+import app.deference.embyex.plugin.sdk.model.UserData as SdkUserData
 
 /**
  * Maps SDK models to EmbyEx's, through [PluginTrustPolicy]. Values EmbyEx
@@ -81,18 +81,18 @@ internal object PluginModelMapper {
         total = page.totalCount?.takeIf { it >= 0 },
     )
 
-    fun libraries(page: ItemPage): List<EmbyItem> = page.items
+    fun libraries(page: ItemPage): List<MediaItem> = page.items
         .take(n = PluginTrustPolicy.MAX_LIBRARIES)
         .mapNotNull { item(item = it) }
 
     /** Null when the item's id isn't one EmbyEx will store or send back. */
-    fun item(item: MediaItem): EmbyItem? {
+    fun item(item: SdkMediaItem): MediaItem? {
         val id = PluginTrustPolicy.idOrNull(value = item.id) ?: return null
         val isFolder = isFolder(
             kind = item.kind,
             declared = item.isFolder,
         )
-        return EmbyItem(
+        return MediaItem(
             id = id,
             name = PluginTrustPolicy.displayText(
                 value = item.name,
@@ -245,7 +245,7 @@ internal object PluginModelMapper {
         SdkArtworkKind.THUMB -> ArtworkKind.THUMB
     }
 
-    private fun userData(userData: UserData): EmbyUserData = EmbyUserData(
+    private fun userData(userData: SdkUserData): UserData = UserData(
         playbackPosition = userData.position?.let { duration(duration = it) } ?: Duration.ZERO,
         played = userData.played,
         isFavorite = userData.favorite,
@@ -253,7 +253,7 @@ internal object PluginModelMapper {
         lastPlayedDate = userData.lastPlayedAt,
     )
 
-    private fun stream(stream: MediaStream): EmbyMediaStream = EmbyMediaStream(
+    private fun stream(stream: SdkMediaStream): MediaStream = MediaStream(
         kind = streamKind(kind = stream.kind),
         displayTitle = PluginTrustPolicy.displayText(value = stream.title),
         displayLanguage = PluginTrustPolicy.displayText(value = stream.displayLanguage),
@@ -275,9 +275,9 @@ internal object PluginModelMapper {
         SdkStreamKind.UNKNOWN -> StreamKind.UNKNOWN
     }
 
-    private fun source(source: MediaSource): EmbyMediaSource? {
+    private fun source(source: SdkMediaSource): MediaSource? {
         val id = PluginTrustPolicy.idOrNull(value = source.id) ?: return null
-        return EmbyMediaSource(
+        return MediaSource(
             id = id,
             name = PluginTrustPolicy.displayText(
                 value = source.name,
@@ -293,9 +293,9 @@ internal object PluginModelMapper {
     }
 
     /** People without a usable name are dropped; a bad id or image only loses that value. */
-    private fun person(person: Person): EmbyPerson? {
+    private fun person(person: SdkPerson): Person? {
         val name = PluginTrustPolicy.displayText(value = person.name) ?: return null
-        return EmbyPerson(
+        return Person(
             name = name,
             role = PluginTrustPolicy.displayText(value = person.role),
             kind = personKind(kind = person.kind),

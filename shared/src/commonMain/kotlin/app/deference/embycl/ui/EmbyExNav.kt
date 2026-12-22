@@ -18,7 +18,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.core.nav.Navigator
-import app.deference.embycl.ui.screens.player.EmbyPlayerScreen
+import app.deference.embycl.ui.screens.player.PlayerScreen
 
 @Composable
 fun EmbyExNav(navigator: Navigator) {
@@ -48,7 +48,7 @@ fun EmbyExNav(navigator: Navigator) {
 			),
 			onBack = { navigator.goBack() },
 			entryProvider = { key ->
-				val metadata = if(key is EmbyPlayerScreen){
+				val metadata = if(key is PlayerScreen){
 					NavDisplay.transitionSpec { popupTransition } +
 					NavDisplay.popTransitionSpec { popupTransition }+
 					NavDisplay.predictivePopTransitionSpec { _ -> popupTransition }

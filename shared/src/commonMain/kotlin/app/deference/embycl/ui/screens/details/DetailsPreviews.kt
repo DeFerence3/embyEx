@@ -188,14 +188,14 @@ private val previewSeason = SeasonUi.Loaded(
 
 @Composable
 private fun PreviewScreen(
-    state: EmbyDetailsState,
+    state: DetailsState,
     darkTheme: Boolean = false,
 ) {
     EmbympvTheme(
         darkTheme = darkTheme,
         dynamicColor = false,
     ) {
-        EmbyDetailsScreenContent(
+        DetailsScreenContent(
             state = state,
             onAction = {},
             onBack = {},
@@ -211,14 +211,14 @@ private fun PreviewScreen(
 @Preview(name = "Movie · resuming", widthDp = 390, heightDp = 1400)
 @Composable
 private fun MovieResumingPreview() {
-    PreviewScreen(state = EmbyDetailsState(content = Result.success(value = previewMovie)))
+    PreviewScreen(state = DetailsState(content = Result.success(value = previewMovie)))
 }
 
 @Preview(name = "Movie · resuming · dark", widthDp = 390, heightDp = 1400)
 @Composable
 private fun MovieResumingDarkPreview() {
     PreviewScreen(
-        state = EmbyDetailsState(content = Result.success(value = previewMovie)),
+        state = DetailsState(content = Result.success(value = previewMovie)),
         darkTheme = true,
     )
 }
@@ -226,14 +226,14 @@ private fun MovieResumingDarkPreview() {
 @Preview(name = "Movie · tablet", widthDp = 720, heightDp = 1200)
 @Composable
 private fun MovieTabletPreview() {
-    PreviewScreen(state = EmbyDetailsState(content = Result.success(value = previewMovie)))
+    PreviewScreen(state = DetailsState(content = Result.success(value = previewMovie)))
 }
 
 @Preview(name = "Movie · desktop · dark", widthDp = 1280, heightDp = 900)
 @Composable
 private fun MovieDesktopPreview() {
     PreviewScreen(
-        state = EmbyDetailsState(content = Result.success(value = previewMovie)),
+        state = DetailsState(content = Result.success(value = previewMovie)),
         darkTheme = true,
     )
 }
@@ -242,7 +242,7 @@ private fun MovieDesktopPreview() {
 @Composable
 private fun EpisodePreview() {
     PreviewScreen(
-        state = EmbyDetailsState(
+        state = DetailsState(
             content = Result.success(value = previewEpisode),
             season = previewSeason,
         ),
@@ -253,7 +253,7 @@ private fun EpisodePreview() {
 @Composable
 private fun OfflinePreview() {
     PreviewScreen(
-        state = EmbyDetailsState(
+        state = DetailsState(
             content = Result.success(value = previewMovie.copy(isAvailableOffline = true)),
             download = DownloadStatusUi.Downloaded,
             isOffline = true,
@@ -264,20 +264,20 @@ private fun OfflinePreview() {
 @Preview(name = "Loading", widthDp = 390, heightDp = 844)
 @Composable
 private fun LoadingPreview() {
-    PreviewScreen(state = EmbyDetailsState())
+    PreviewScreen(state = DetailsState())
 }
 
 @Preview(name = "Load failed", widthDp = 390, heightDp = 844)
 @Composable
 private fun LoadFailedPreview() {
-    PreviewScreen(state = EmbyDetailsState(content = Result.failure(exception = IllegalStateException("Server didn't respond"))))
+    PreviewScreen(state = DetailsState(content = Result.failure(exception = IllegalStateException("Server didn't respond"))))
 }
 
 @Preview(name = "Long title, sparse", widthDp = 390, heightDp = 1000)
 @Composable
 private fun SparsePreview() {
     PreviewScreen(
-        state = EmbyDetailsState(
+        state = DetailsState(
             content = Result.success(
                 value = previewMovie.copy(
                     title = "The Extraordinary and Unlikely Voyage of the Northern Lighthouse Keeper's Daughter",
@@ -304,7 +304,7 @@ private fun LargeFontPreview() {
             fontScale = 2f,
         ),
     ) {
-        PreviewScreen(state = EmbyDetailsState(content = Result.success(value = previewMovie)))
+        PreviewScreen(state = DetailsState(content = Result.success(value = previewMovie)))
     }
 }
 

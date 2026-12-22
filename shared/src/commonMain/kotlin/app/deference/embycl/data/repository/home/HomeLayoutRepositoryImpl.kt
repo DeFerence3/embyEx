@@ -161,7 +161,7 @@ internal class HomeLayoutRepositoryImpl(
     }
 
     private fun online(): Boolean =
-        !Session.browseLocalFiles.value && Session.downloadConnection.value != null && Session.isConnected.value
+        !Session.browseLocalFiles.value && Session.accountConnection.value != null && Session.isConnected.value
 
     private fun storeKey(account: String) = "home_layout:$account"
 

@@ -1,16 +1,16 @@
 package app.deference.embycl.data.repository.download
 
 import app.deference.embycl.data.repository.plugin.PluginServerConnector
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.DownloadStatus
 import app.deference.embycl.domain.model.download.OfflineAccountKey
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.DownloadEnvironment
 import app.deference.embycl.domain.repository.OfflineRepository
 import app.deference.embycl.domain.repository.OfflineServerConnector
 import app.deference.embycl.domain.repository.OfflineServerResult
 import app.deference.embycl.domain.repository.OfflineSyncException
 import app.deference.embycl.domain.repository.OfflineSyncFailure
-import app.deference.embycl.domain.repository.OfflineUiSession
 import app.deference.embycl.domain.repository.ServerReconnector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Single(binds = [ServerReconnector::class])
 internal class OfflineReconnection(
-    private val session: OfflineUiSession,
+    private val session: AccountSession,
     private val environment: DownloadEnvironment,
     private val connector: OfflineServerConnector,
     private val pluginConnector: PluginServerConnector,
@@ -55,8 +55,8 @@ internal class OfflineReconnection(
                 try {
                     // Generic Internet validation is deliberately not a prerequisite for a LAN probe.
                     val result = when (connection) {
-                        is DownloadConnection.Emby -> connector.verify(account, connection.baseUrl, connection)
-                        is DownloadConnection.Plugin -> pluginConnector.verify(connection = connection)
+                        is AccountConnection.Emby -> connector.verify(account, connection.baseUrl, connection)
+                        is AccountConnection.Plugin -> pluginConnector.verify(connection = connection)
                     }
                     if (environment.connection.value !== connection || session.account.value?.key != account) return@collectLatest
                     when (result) {

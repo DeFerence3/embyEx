@@ -3,8 +3,8 @@ package app.deference.embycl.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.deference.embycl.data.repository.ReleaseNotesRepository
-import app.deference.embycl.domain.repository.EmbyRepository
-import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.domain.repository.AccountSession
+import app.deference.embycl.domain.repository.MediaRepository
 import app.deference.embycl.ui.screens.settings.components.SettingsAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,9 +15,9 @@ import org.koin.core.annotation.KoinViewModel
 
 @KoinViewModel
 class SettingsViewModel(
-	private val repository: EmbyRepository,
+	private val repository: MediaRepository,
 	private val releaseNotesRepository: ReleaseNotesRepository,
-	private val session: OfflineUiSession,
+	private val session: AccountSession,
 ) : ViewModel() {
 	private val _state = MutableStateFlow(SettingsState(account = account()))
 	val state = _state.asStateFlow()

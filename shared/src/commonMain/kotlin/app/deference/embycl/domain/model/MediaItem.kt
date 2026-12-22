@@ -8,7 +8,7 @@ import kotlin.time.Instant
  * A catalogue item in EmbyEx's own terms. Each server's mapper fills it, so nothing here depends on one server's
  * format. [isAvailableOffline] is set by the offline layer.
  */
-data class EmbyItem(
+data class MediaItem(
     val id: String,
     val name: String = "Untitled",
     val kind: ItemKind = ItemKind.UNKNOWN,
@@ -29,11 +29,11 @@ data class EmbyItem(
     val indexNumber: Int? = null,
     val parentIndexNumber: Int? = null,
     val premiereDate: Instant? = null,
-    val mediaStreams: List<EmbyMediaStream> = emptyList(),
-    val people: List<EmbyPerson> = emptyList(),
-    val userData: EmbyUserData? = null,
+    val mediaStreams: List<MediaStream> = emptyList(),
+    val people: List<Person> = emptyList(),
+    val userData: UserData? = null,
     val canDownload: Boolean? = null,
-    val mediaSources: List<EmbyMediaSource> = emptyList(),
+    val mediaSources: List<MediaSource> = emptyList(),
     val isAvailableOffline: Boolean = true,
     val artwork: Map<ArtworkKind, Artwork> = emptyMap(),
 ) {

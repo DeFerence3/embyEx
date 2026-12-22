@@ -1,6 +1,6 @@
 package app.deference.embycl.domain.model
 
-data class EmbyPlaybackItem(
+data class PlaybackItem(
     val id: String,
     val title: String,
     val url: String,
@@ -13,5 +13,5 @@ data class EmbyPlaybackItem(
     val seriesName: String? = null,
     val durationMs: Long? = null,
 ) {
-    override fun toString(): String = "EmbyPlaybackItem(id=$id)"
+    override fun toString(): String = "PlaybackItem(id=$id)"
 }

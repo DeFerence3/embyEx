@@ -1,9 +1,9 @@
 package app.deference.embycl.ui.core.components
 
 import androidx.compose.runtime.Composable
-import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.domain.model.LibraryKind
+import app.deference.embycl.domain.model.MediaItem
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.media_kind_collection
 import embyex.shared.generated.resources.media_kind_episode
@@ -25,7 +25,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The episode, season or year line; otherwise what the library holds, or what kind of item it is. */
 @Composable
-internal fun EmbyItem.cardSubtitle(): String? = subtitle()
+internal fun MediaItem.cardSubtitle(): String? = subtitle()
     ?: libraryKind?.let { stringResource(resource = it.label()) }
     ?: kind.takeIf { it != ItemKind.UNKNOWN }?.let { stringResource(resource = it.label()) }
 

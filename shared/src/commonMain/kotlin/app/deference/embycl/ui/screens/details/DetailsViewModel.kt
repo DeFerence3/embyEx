@@ -2,11 +2,11 @@ package app.deference.embycl.ui.screens.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.download.DownloadRequest
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.DownloadsRepo
-import app.deference.embycl.domain.repository.EmbyRepository
-import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.domain.repository.MediaRepository
 import app.deference.embycl.ui.screens.details.model.DetailsNotice
 import app.deference.embycl.ui.screens.details.model.DetailsUi
 import app.deference.embycl.ui.screens.details.model.DownloadStatusUi
@@ -22,17 +22,17 @@ import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 
 @KoinViewModel
-class EmbyDetailsVM(
+class DetailsViewModel(
 	@InjectedParam private val id: String,
-	private val repository: EmbyRepository,
+	private val repository: MediaRepository,
 	private val downloads: DownloadsRepo,
-	private val session: OfflineUiSession,
+	private val session: AccountSession,
 ) : ViewModel() {
 
-	private val _state = MutableStateFlow(value = EmbyDetailsState())
+	private val _state = MutableStateFlow(value = DetailsState())
 	val state = _state.asStateFlow()
 	private var loading: Job? = null
-	private var item: EmbyItem? = null
+	private var item: MediaItem? = null
 	private var favoriteJob: Job? = null
 	private var watchedJob: Job? = null
 
@@ -49,32 +49,32 @@ class EmbyDetailsVM(
 		}
 	}
 
-	fun onAction(action: EmbyDetailsAction) {
+	fun onAction(action: DetailsAction) {
 		when (action) {
-			EmbyDetailsAction.Retry -> load()
-			EmbyDetailsAction.Download -> requestDownload()
-			is EmbyDetailsAction.SelectSource -> _state.update { s ->
+			DetailsAction.Retry -> load()
+			DetailsAction.Download -> requestDownload()
+			is DetailsAction.SelectSource -> _state.update { s ->
 				s.choice?.takeIf { c -> c.sources.any { it.key == action.key } }?.let { s.copy(choice = it.copy(selected = action.key)) } ?: s
 			}
-			EmbyDetailsAction.ConfirmDownload -> confirmDownload()
-			EmbyDetailsAction.DismissDownload -> if (_state.value.choice?.submitting != true) _state.update { it.copy(choice = null) }
-			EmbyDetailsAction.RequestRemoveDownload -> _state.update { it.copy(confirmRemove = true) }
-			EmbyDetailsAction.DismissRemoveDownload -> _state.update { it.copy(confirmRemove = false) }
-			EmbyDetailsAction.ConfirmRemoveDownload -> removeDownload()
-			EmbyDetailsAction.ToggleFavorite -> toggleFavorite()
-			EmbyDetailsAction.ToggleWatched -> setWatched(
+			DetailsAction.ConfirmDownload -> confirmDownload()
+			DetailsAction.DismissDownload -> if (_state.value.choice?.submitting != true) _state.update { it.copy(choice = null) }
+			DetailsAction.RequestRemoveDownload -> _state.update { it.copy(confirmRemove = true) }
+			DetailsAction.DismissRemoveDownload -> _state.update { it.copy(confirmRemove = false) }
+			DetailsAction.ConfirmRemoveDownload -> removeDownload()
+			DetailsAction.ToggleFavorite -> toggleFavorite()
+			DetailsAction.ToggleWatched -> setWatched(
 				watched = _state.value.content?.getOrNull()?.isPlayed != true,
 				announce = true,
 			)
-			EmbyDetailsAction.UndoWatched -> setWatched(
+			DetailsAction.UndoWatched -> setWatched(
 				watched = false,
 				announce = false,
 			)
-			is EmbyDetailsAction.SelectAudio -> _state.update { it.copy(selectedAudioIndex = action.index) }
-			is EmbyDetailsAction.SelectSubtitle -> _state.update { it.copy(selectedSubtitleIndex = action.index) }
-			EmbyDetailsAction.DismissNotice -> _state.update { it.copy(notice = null) }
-			is EmbyDetailsAction.ShowPerson -> _state.update { it.copy(selectedPerson = action.person) }
-			EmbyDetailsAction.DismissPerson -> _state.update { it.copy(selectedPerson = null) }
+			is DetailsAction.SelectAudio -> _state.update { it.copy(selectedAudioIndex = action.index) }
+			is DetailsAction.SelectSubtitle -> _state.update { it.copy(selectedSubtitleIndex = action.index) }
+			DetailsAction.DismissNotice -> _state.update { it.copy(notice = null) }
+			is DetailsAction.ShowPerson -> _state.update { it.copy(selectedPerson = action.person) }
+			DetailsAction.DismissPerson -> _state.update { it.copy(selectedPerson = null) }
 		}
 	}
 

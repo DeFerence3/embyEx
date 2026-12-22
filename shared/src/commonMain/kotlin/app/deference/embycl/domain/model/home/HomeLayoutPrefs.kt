@@ -1,7 +1,7 @@
 package app.deference.embycl.domain.model.home
 
-import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.LibraryKind
+import app.deference.embycl.domain.model.MediaItem
 
 data class HomeLayoutPrefs(
     val top: HomeTop = HomeTop.ContinueWatching,
@@ -11,7 +11,7 @@ data class HomeLayoutPrefs(
     val visibleSections: List<HomeSectionId> get() = sections.filter { it.visible }.map { it.id }
 
     fun resolvedFor(
-        libraries: List<EmbyItem>,
+        libraries: List<MediaItem>,
         keepMissingLibraries: Boolean = false,
     ): HomeLayoutPrefs {
         val latest = libraries.map { library ->

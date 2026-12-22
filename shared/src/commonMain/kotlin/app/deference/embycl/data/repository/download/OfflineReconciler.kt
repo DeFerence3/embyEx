@@ -2,7 +2,7 @@ package app.deference.embycl.data.repository.download
 
 import app.deference.embycl.data.remote.emby.EmbyModelMapper
 import app.deference.embycl.data.remote.emby.EmbyUserDataDto
-import app.deference.embycl.domain.model.EmbyUserData
+import app.deference.embycl.domain.model.UserData
 import app.deference.embycl.domain.model.download.*
 import app.deference.embycl.domain.repository.*
 import kotlinx.coroutines.*
@@ -15,13 +15,13 @@ import org.koin.core.annotation.Single
 /** Serializes foreground reconciliation and explicit conflict choices. Payload files are never touched. */
 @Single
 class OfflineReconciler(private val repository: OfflineRepository, private val remote: OfflineSyncRemote,
-    private val environment: DownloadEnvironment, private val session: OfflineUiSession,
+    private val environment: DownloadEnvironment, private val session: AccountSession,
     private val playback: OfflinePlaybackCoordinator, private val files: OfflineFileStore) {
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     private suspend fun <T> owned(block: suspend () -> T): T = mutex.withLock { files.withSyncLease(block) }
-    suspend fun reconcile(connection: DownloadConnection) = owned {
+    suspend fun reconcile(connection: AccountConnection) = owned {
         val account = OfflineAccountKey(connection.serverId, connection.userId)
         guard(connection)
         val pending = repository.observePendingSync(account).first().associateBy { it.playback.key }
@@ -50,7 +50,7 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
         }
     }
 
-    private suspend fun reconcileItem(connection: DownloadConnection, key: OfflineMediaKey, intent: PendingPlaybackSync?) {
+    private suspend fun reconcileItem(connection: AccountConnection, key: OfflineMediaKey, intent: PendingPlaybackSync?) {
         val remoteItem = remote.read(connection, key.itemId)
         guard(connection)
         if (playback.request.value?.key?.mediaKey() == key) return
@@ -105,10 +105,10 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
     }
 
     // The sync journal keeps Emby's own user-data document; see PlaybackSyncAttempt.
-    private fun serverUserData(document: JsonObject): EmbyUserData =
+    private fun serverUserData(document: JsonObject): UserData =
         EmbyModelMapper.userData(userData = json.decodeFromJsonElement<EmbyUserDataDto>(document))
 
-    private suspend fun conflict(intent: PendingPlaybackSync, state: EmbyUserData) {
+    private suspend fun conflict(intent: PendingPlaybackSync, state: UserData) {
         repository.updateSyncJournal(intent, PlaybackSyncJournal(PlaybackSyncBlock.CONFLICT, state))
     }
     suspend fun resolve(intent: PendingPlaybackSync, choice: PlaybackSyncChoice): Boolean = owned {
@@ -119,7 +119,7 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
         if (session.account.value?.key == key.account) repository.markMediaUnavailable(key, false)
     }
     private suspend fun current(key: OfflineMediaKey) = repository.observePendingSync(key.account).first().firstOrNull { it.playback.key == key }
-    private fun guard(connection: DownloadConnection) {
+    private fun guard(connection: AccountConnection) {
         if (environment.connection.value !== connection || session.account.value?.key != OfflineAccountKey(connection.serverId, connection.userId))
             throw CancellationException("Offline account changed")
     }

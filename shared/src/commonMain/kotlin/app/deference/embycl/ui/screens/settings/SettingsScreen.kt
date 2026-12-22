@@ -78,7 +78,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
-data object EmbySettingsScreen : Screen {
+data object SettingsScreen : Screen {
 
 	@Composable
 	override fun Content() {

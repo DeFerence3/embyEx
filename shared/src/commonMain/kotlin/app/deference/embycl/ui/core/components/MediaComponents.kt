@@ -38,12 +38,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.core.utils.asRuntime
 import app.deference.embycl.domain.model.ArtworkKind
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.ui.core.animateWithHover
 import coil3.compose.AsyncImage
 
 @Composable
-fun MediaCard(item: EmbyItem, modifier: Modifier = Modifier, onClick: () -> Unit) = if (item.isEpisode()) {
+fun MediaCard(item: MediaItem, modifier: Modifier = Modifier, onClick: () -> Unit) = if (item.isEpisode()) {
 	EpisodeListItem(item, onClick, modifier)
 } else {
 	val interaction = remember { MutableInteractionSource() }
@@ -87,7 +87,7 @@ fun MediaCard(item: EmbyItem, modifier: Modifier = Modifier, onClick: () -> Unit
 }
 
 @Composable
-private fun EpisodeListItem(item: EmbyItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun EpisodeListItem(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
 	Card(
 		onClick = onClick, modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
 		colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -138,7 +138,7 @@ private fun EpisodeListItem(item: EmbyItem, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-fun LibraryCard(item: EmbyItem, onClick: () -> Unit) {
+fun LibraryCard(item: MediaItem, onClick: () -> Unit) {
 	val interaction = remember { MutableInteractionSource() }
 	Card(
 		onClick = onClick,
@@ -180,7 +180,7 @@ fun LibraryCard(item: EmbyItem, onClick: () -> Unit) {
 }
 
 @Composable
-fun Poster(item: EmbyItem, modifier: Modifier = Modifier, backdrop: Boolean = false) {
+fun Poster(item: MediaItem, modifier: Modifier = Modifier, backdrop: Boolean = false) {
 	val url = item.artwork[if (backdrop) ArtworkKind.BACKDROP else ArtworkKind.PRIMARY]?.url(maxWidth = 600)
 		?: item.artwork[ArtworkKind.PRIMARY]?.url(maxWidth = 600)
 	Box(

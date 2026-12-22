@@ -2,7 +2,7 @@ package app.deference.embycl.core.session
 
 import app.deference.embycl.data.local.preference.EmbyPreference
 import app.deference.embycl.domain.model.AuthenticationResult
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.OfflineAccount
 import app.deference.embycl.domain.model.download.OfflineAccountKey
 import app.deference.embycl.domain.model.plugin.PluginId
@@ -35,8 +35,8 @@ object Session {
     private val _browseLocalFiles = MutableStateFlow(false)
     val browseLocalFiles = _browseLocalFiles.asStateFlow()
 
-    private val _downloadConnection = MutableStateFlow<DownloadConnection?>(null)
-    val downloadConnection = _downloadConnection.asStateFlow()
+    private val _accountConnection = MutableStateFlow<AccountConnection?>(null)
+    val accountConnection = _accountConnection.asStateFlow()
 	
     private val _offlineAccount = MutableStateFlow<OfflineAccount?>(null)
     val offlineAccount = _offlineAccount.asStateFlow()
@@ -49,7 +49,7 @@ object Session {
 	fun init(preferences: EmbyPreference) = changeAccount {
 		this.preferences = preferences
         _browseLocalFiles.value = false
-        publishDownloadConnection()
+        publishAccountConnection()
 	}
 	
 	val deviceId: String
@@ -90,7 +90,7 @@ object Session {
 		serverName: String,
 		serverId: String = "",
 	) = changeAccount {
-		_downloadConnection.value = null
+		_accountConnection.value = null
 		val effectiveServerId = userData.serverId.ifEmpty { serverId }
         preferences.saveStrings(mapOf(USERNAME to userData.user.name, ACCESS_TOKEN to userData.accessToken,
             USER_ID to userData.user.id, SERVER_ID to effectiveServerId.takeIf { it.isNotEmpty() },
@@ -99,7 +99,7 @@ object Session {
 		isLoggedInState.update { true }
 		_isConnected.update { true }
         _browseLocalFiles.value = false
-        publishDownloadConnection()
+        publishAccountConnection()
 	}
 	
 	/**
@@ -114,29 +114,29 @@ object Session {
 		serverName: String,
 		userName: String,
 	) = changeAccount {
-		_downloadConnection.value = null
+		_accountConnection.value = null
 		preferences.saveStrings(mapOf(USERNAME to userName, ACCESS_TOKEN to null, USER_ID to userId,
 			SERVER_ID to serverId, SERVER_URL to null, SERVER_NAME to serverName,
 			PLUGIN_ID to pluginId.packageName, PLUGIN_ACCOUNT_ID to accountId))
 		isLoggedInState.update { true }
 		_isConnected.update { true }
 		_browseLocalFiles.value = false
-		publishDownloadConnection()
+		publishAccountConnection()
 	}
 
 	fun updateServerUrl(newServerUrl: String, newServerName: String? = null, newServerId: String? = null) = changeAccount {
-        _downloadConnection.value = null
+        _accountConnection.value = null
         preferences.saveStrings(buildMap {
             put(SERVER_URL, newServerUrl); put(KEY_LAST_SERVER_URL, newServerUrl)
             if (!newServerName.isNullOrEmpty()) put(SERVER_NAME, newServerName)
             if (!newServerId.isNullOrEmpty() && serverId.isEmpty()) put(SERVER_ID, newServerId)
         })
-        publishDownloadConnection()
+        publishAccountConnection()
 	}
 	
 	fun logout() = changeAccount {
         _browseLocalFiles.value = false
-        _downloadConnection.value = null
+        _accountConnection.value = null
         _offlineAccount.value = null
         preferences.saveStrings(listOf(USERNAME, ACCESS_TOKEN, USER_ID, SERVER_ID, SERVER_URL, SERVER_NAME,
             PLUGIN_ID, PLUGIN_ACCOUNT_ID).associateWith { null })
@@ -146,7 +146,7 @@ object Session {
     /** Expiry preserves the selected offline account; explicit logout hides it. Ignore stale 401s. */
     fun expireAuthentication(expectedToken: String?) = changeAccount {
         if (expectedToken != null && accessToken == expectedToken) {
-            _downloadConnection.value = null
+            _accountConnection.value = null
             preferences.saveStrings(mapOf(ACCESS_TOKEN to null))
             isLoggedInState.value = false
         }
@@ -155,7 +155,7 @@ object Session {
     /** [expireAuthentication] for plugin accounts: keeps the offline account and its plugin. Ignores stale accounts. */
     fun expirePluginAccount(expectedAccountId: String) = changeAccount {
         if (pluginAccountId == expectedAccountId) {
-            _downloadConnection.value = null
+            _accountConnection.value = null
             preferences.saveStrings(mapOf(PLUGIN_ACCOUNT_ID to null))
             isLoggedInState.value = false
         }
@@ -172,7 +172,7 @@ object Session {
 		_isConnected.update { bool }
 	}
 	
-	private fun publishDownloadConnection() {
+	private fun publishAccountConnection() {
 		val server = preferences.getString(SERVER_ID)?.takeIf { it.isNotBlank() }
 		val user = preferences.getString(USER_ID)?.takeIf { it.isNotBlank() }
 		val address = preferences.getString(SERVER_URL)?.takeIf { it.isNotBlank() }
@@ -181,12 +181,12 @@ object Session {
 			preferences.getString(SERVER_NAME) ?: "Emby", preferences.getString(USERNAME) ?: "User") else null
 		val plugin = pluginId
 		val account = pluginAccountId
-		_downloadConnection.value = when {
+		_accountConnection.value = when {
 			server == null || user == null -> null
 			plugin != null -> account?.let {
-				runCatching { DownloadConnection.Plugin(server, user, plugin, it) }.getOrNull()
+				runCatching { AccountConnection.Plugin(server, user, plugin, it) }.getOrNull()
 			}
-			address != null && token != null -> runCatching { DownloadConnection.Emby(server, user, address, token) }.getOrNull()
+			address != null && token != null -> runCatching { AccountConnection.Emby(server, user, address, token) }.getOrNull()
 			else -> null
 		}
 	}

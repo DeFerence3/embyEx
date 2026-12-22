@@ -1,6 +1,6 @@
 package app.deference.embycl.data.repository.download
 
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.DownloadKey
 import io.ktor.client.request.HttpRequestBuilder
 import org.koin.core.annotation.Single
@@ -12,13 +12,13 @@ import org.koin.core.annotation.Single
 @Single(binds = [DownloadMediaRequests::class])
 internal class EmbyDownloadMediaRequests : DownloadMediaRequests {
     override suspend fun media(
-        connection: DownloadConnection,
+        connection: AccountConnection,
         key: DownloadKey,
     ): HttpRequestBuilder = when (connection) {
-        is DownloadConnection.Emby -> DownloadRequests.media(
+        is AccountConnection.Emby -> DownloadRequests.media(
             connection = connection,
             key = key,
         )
-        is DownloadConnection.Plugin -> throw IllegalArgumentException("Emby can't download a plugin account's media.")
+        is AccountConnection.Plugin -> throw IllegalArgumentException("Emby can't download a plugin account's media.")
     }
 }

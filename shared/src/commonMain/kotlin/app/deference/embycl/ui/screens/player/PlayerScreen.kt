@@ -14,25 +14,25 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Serializable
-data class EmbyPlayerScreen(
+data class PlayerScreen(
     val id: String,
     val fromServer: Boolean = false,
 ) : Screen {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.current
-        val viewModel = koinViewModel<EmbyPlayerViewModel>(parameters = { parametersOf(this) })
+        val viewModel = koinViewModel<PlayerScreenViewModel>(parameters = { parametersOf(this) })
         val state by viewModel.state.collectAsStateWithLifecycle()
         val offline = koinInject<OfflinePlaybackCoordinator>()
         val localRequest by offline.request.collectAsStateWithLifecycle()
         LifecycleStartEffect(key1 = this) {
-            viewModel.onAction(action = EmbyPlayerAction.Start)
+            viewModel.onAction(action = PlayerScreenAction.Start)
             onStopOrDispose { }
         }
         LaunchedEffect(key1 = state.finished) {
-            if (state.finished && navigator.backStack.lastOrNull() == this@EmbyPlayerScreen) navigator.goBack()
+            if (state.finished && navigator.backStack.lastOrNull() == this@PlayerScreen) navigator.goBack()
         }
-        EmbyPlayerContent(
+        PlayerScreenContent(
             state = state,
             localRequest = localRequest,
             onAction = viewModel::onAction,

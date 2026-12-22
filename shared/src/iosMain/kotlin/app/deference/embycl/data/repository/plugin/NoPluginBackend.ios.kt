@@ -1,8 +1,8 @@
 package app.deference.embycl.data.repository.plugin
 
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.ServerInfo
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginApprovalResult
 import app.deference.embycl.domain.model.plugin.PluginId
@@ -29,37 +29,37 @@ internal class NoPluginBackend : PluginBackend {
 
     override suspend fun details(id: PluginId): PluginDetails = notInstalled()
 
-    override suspend fun serverInfo(account: DownloadConnection.Plugin): ServerInfo = notInstalled()
+    override suspend fun serverInfo(account: AccountConnection.Plugin): ServerInfo = notInstalled()
 
-    override suspend fun libraries(account: DownloadConnection.Plugin): List<EmbyItem> = notInstalled()
+    override suspend fun libraries(account: AccountConnection.Plugin): List<MediaItem> = notInstalled()
 
     override suspend fun section(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         section: PluginSection,
         startIndex: Int,
         limit: Int,
     ): PluginItemPage = notInstalled()
 
     override suspend fun children(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         parentId: String,
         startIndex: Int,
         limit: Int,
     ): PluginItemPage = notInstalled()
 
     override suspend fun search(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         term: String,
         limit: Int,
     ): PluginItemPage = notInstalled()
 
     override suspend fun item(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
-    ): EmbyItem = notInstalled()
+    ): MediaItem = notInstalled()
 
     override suspend fun setUserState(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
         state: PluginUserState,
         value: Boolean,

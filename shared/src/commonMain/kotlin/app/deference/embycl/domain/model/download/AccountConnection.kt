@@ -7,7 +7,7 @@ import app.deference.embycl.domain.model.plugin.PluginId
  * Never persist this object. Its variants are intentionally neither data classes
  * nor serializable, and their [toString] hides every value. Compare by reference.
  */
-sealed interface DownloadConnection {
+sealed interface AccountConnection {
     val serverId: String
     val userId: String
 
@@ -17,7 +17,7 @@ sealed interface DownloadConnection {
         override val userId: String,
         val baseUrl: String,
         internal val accessToken: String,
-    ) : DownloadConnection {
+    ) : AccountConnection {
         init {
             require(serverId.isNotBlank() && userId.isNotBlank()) { "An account identity is required." }
             require(accessToken.isNotBlank() && accessToken.none { it == '\r' || it == '\n' }) {
@@ -25,7 +25,7 @@ sealed interface DownloadConnection {
             }
         }
 
-        override fun toString(): String = "DownloadConnection(redacted)"
+        override fun toString(): String = "AccountConnection(redacted)"
     }
 
     /**
@@ -38,7 +38,7 @@ sealed interface DownloadConnection {
         override val userId: String,
         val pluginId: PluginId,
         internal val accountId: String,
-    ) : DownloadConnection {
+    ) : AccountConnection {
         init {
             require(serverId.isNotBlank() && userId.isNotBlank()) { "An account identity is required." }
             require(accountId.isNotBlank() && accountId.none { it.isISOControl() }) {
@@ -46,6 +46,6 @@ sealed interface DownloadConnection {
             }
         }
 
-        override fun toString(): String = "DownloadConnection(redacted)"
+        override fun toString(): String = "AccountConnection(redacted)"
     }
 }

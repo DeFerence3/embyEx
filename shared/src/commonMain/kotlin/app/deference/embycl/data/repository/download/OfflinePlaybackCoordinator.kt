@@ -15,7 +15,7 @@ import kotlin.uuid.Uuid
 class OfflinePlaybackCoordinator(
     private val repository: OfflineRepository,
     private val storage: OfflineStorage,
-    private val session: OfflineUiSession,
+    private val session: AccountSession,
 ) {
     private val ownership = Mutex()
     private data class Update(val result: LocalPlaybackResult, val finished: Boolean)

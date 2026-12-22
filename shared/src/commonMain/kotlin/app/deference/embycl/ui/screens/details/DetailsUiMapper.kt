@@ -3,9 +3,9 @@ package app.deference.embycl.ui.screens.details
 import app.deference.embycl.core.utils.asRuntime
 import app.deference.embycl.core.utils.formatToString
 import app.deference.embycl.domain.model.ArtworkKind
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyMediaStream
-import app.deference.embycl.domain.model.EmbyPerson
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.MediaStream
+import app.deference.embycl.domain.model.Person
 import app.deference.embycl.domain.model.StreamKind
 import app.deference.embycl.ui.screens.details.model.DetailsUi
 import app.deference.embycl.ui.screens.details.model.EpisodeContextUi
@@ -28,7 +28,7 @@ import app.deference.embycl.domain.model.PersonKind as CreditKind
 
 private const val PERSON_PHOTO_WIDTH = 320
 
-internal fun EmbyItem.toDetailsUi(): DetailsUi {
+internal fun MediaItem.toDetailsUi(): DetailsUi {
     val audio = mediaStreams
         .filter { stream -> stream.kind == StreamKind.AUDIO }
         .mapNotNull { stream -> stream.toTrackUi() }
@@ -79,7 +79,7 @@ internal fun EmbyItem.toDetailsUi(): DetailsUi {
     )
 }
 
-private fun EmbyItem.playbackUi(): PlaybackUi {
+private fun MediaItem.playbackUi(): PlaybackUi {
     val position = userData?.playbackPosition ?: Duration.ZERO
     val duration = runtime ?: Duration.ZERO
     return when {
@@ -112,7 +112,7 @@ private fun Duration.asClock(): String {
     return if (hours > 0) "$hours:$mm:$ss" else "$minutes:$ss"
 }
 
-private fun EmbyMediaStream.toTrackUi(): TrackUi? {
+private fun MediaStream.toTrackUi(): TrackUi? {
     val streamIndex = index ?: return null
     val language = (displayLanguage ?: language)?.takeIf(String::isNotBlank)
     val title = displayTitle?.takeIf(String::isNotBlank)
@@ -126,8 +126,8 @@ private fun EmbyMediaStream.toTrackUi(): TrackUi? {
     )
 }
 
-private fun List<EmbyPerson>.toPeopleUi(): List<PersonUi> {
-    fun EmbyPerson.toUi(kind: PersonKind): PersonUi? {
+private fun List<Person>.toPeopleUi(): List<PersonUi> {
+    fun Person.toUi(kind: PersonKind): PersonUi? {
         val personName = name?.takeIf(String::isNotBlank) ?: return null
         return PersonUi(
             id = id,
@@ -151,7 +151,7 @@ private fun List<EmbyPerson>.toPeopleUi(): List<PersonUi> {
     return (cast + directors + writers).distinctBy { person -> person.id ?: person.name + person.kind }
 }
 
-private fun EmbyItem.facts(
+private fun MediaItem.facts(
     videoLabel: String?,
     audio: List<TrackUi>,
     subtitles: List<TrackUi>,

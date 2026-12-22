@@ -12,8 +12,8 @@ import app.deference.embycl.data.local.database.entity.DownloadEntity
 import app.deference.embycl.data.local.database.entity.MediaEntity
 import app.deference.embycl.data.local.database.entity.OutboxEntity
 import app.deference.embycl.data.local.database.entity.PlaybackEntity
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyUserData
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.UserData
 import app.deference.embycl.domain.model.download.DownloadChange
 import app.deference.embycl.domain.model.download.DownloadKey
 import app.deference.embycl.domain.model.download.DownloadProbe
@@ -140,7 +140,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         checkNotNull(find(key)).model()
     }
 
-    override suspend fun refreshMedia(key: OfflineMediaKey, item: EmbyItem) = write {
+    override suspend fun refreshMedia(key: OfflineMediaKey, item: MediaItem) = write {
         checkNotNull(mediaDao.media(key.account.serverId, key.account.userId, key.itemId)) { "Media is not in the offline catalog." }
         storeMedia(key, item, Clock.System.now().toEpochMilliseconds())
     }
@@ -149,7 +149,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         mediaDao.markMediaUnavailable(key.account.serverId, key.account.userId, key.itemId, unavailable)
     }
 
-    private suspend fun storeMedia(key: OfflineMediaKey, item: EmbyItem, now: Long) {
+    private suspend fun storeMedia(key: OfflineMediaKey, item: MediaItem, now: Long) {
         validateItem(key, item)
         item.userData?.let(::validateUserData)
         mediaDao.saveMedia(
@@ -223,7 +223,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         updated.model()
     }
 
-    override suspend fun acknowledgePlayback(key: OfflineMediaKey, revision: Long, serverState: EmbyUserData): Boolean = write {
+    override suspend fun acknowledgePlayback(key: OfflineMediaKey, revision: Long, serverState: UserData): Boolean = write {
         validateUserData(serverState)
         val old = playbackDao.playback(key.account.serverId, key.account.userId, key.itemId) ?: return@write false
         val pending = outboxDao.outbox(key.account.serverId, key.account.userId, key.itemId) ?: return@write false
@@ -286,15 +286,15 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         EmbyModelMapper.duration(ticks = positionTicks), played, revision, acknowledgedRevision, baseline(json = serverBaselineJson), updatedAt)
 
     // Item snapshots and sync baselines are stored in Emby's JSON shape, as earlier versions wrote them.
-    private fun snapshot(json: String): EmbyItem = EmbyModelMapper.item(item = this.json.decodeFromString<EmbyItemDto>(json))
-    private fun baseline(json: String?): EmbyUserData? = json?.let { EmbyModelMapper.userData(userData = this.json.decodeFromString<EmbyUserDataDto>(it)) }
+    private fun snapshot(json: String): MediaItem = EmbyModelMapper.item(item = this.json.decodeFromString<EmbyItemDto>(json))
+    private fun baseline(json: String?): UserData? = json?.let { EmbyModelMapper.userData(userData = this.json.decodeFromString<EmbyUserDataDto>(it)) }
 
-    private fun validateItem(key: OfflineMediaKey, item: EmbyItem) {
+    private fun validateItem(key: OfflineMediaKey, item: MediaItem) {
         // The server id was checked against the account when the item was read from the server.
         require(item.id == key.itemId) { "Media identity does not match." }
     }
     private fun validateProbe(probe: DownloadProbe) { require(probe.totalBytes == null || probe.totalBytes > 0) }
-    private fun validateUserData(data: EmbyUserData) {
+    private fun validateUserData(data: UserData) {
         require(!data.playbackPosition.isNegative() && (data.playCount == null || data.playCount >= 0))
     }
     private fun nextRevision(revision: Long): Long {

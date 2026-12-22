@@ -1,7 +1,7 @@
 package app.deference.embycl.ui.screens.library
 
-import app.deference.embycl.domain.model.EmbyItemsResult
+import app.deference.embycl.domain.model.MediaItemsResult
 
 data class LibraryState(
-	val content: Result<EmbyItemsResult>? = null,
+	val content: Result<MediaItemsResult>? = null,
 )

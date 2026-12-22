@@ -1,9 +1,9 @@
 package app.deference.embycl.ui.screens.home.seeall
 
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 
 data class HomeSectionState(
-    val items: List<EmbyItem>? = null,
+    val items: List<MediaItem>? = null,
     val total: Int? = null,
     val failed: Boolean = false,
     val loadingMore: Boolean = false,

@@ -40,9 +40,9 @@ import app.deference.embycl.ui.screens.home.model.HomeCardUi
 import app.deference.embycl.ui.screens.home.model.HomeNotice
 import app.deference.embycl.ui.screens.home.model.HomeSectionUi
 import app.deference.embycl.ui.screens.home.seeall.HomeSectionScreen
-import app.deference.embycl.ui.screens.library.EmbyLibraryScreen
+import app.deference.embycl.ui.screens.library.LibraryScreen
 import app.deference.embycl.ui.screens.openItem
-import app.deference.embycl.ui.screens.player.EmbyPlayerScreen
+import app.deference.embycl.ui.screens.player.PlayerScreen
 import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.home_notice_action_failed
@@ -80,8 +80,8 @@ fun HomeContent(
 			isFolder = card.isFolder
 		)
 	}
-	val onPlay = { card: HomeCardUi-> backStack.goTo(EmbyPlayerScreen(id = card.id)) }
-	val onOpenSeries = { seriesId: String, seriesName: String-> backStack.goTo(EmbyLibraryScreen(seriesId, seriesName)) }
+	val onPlay = { card: HomeCardUi-> backStack.goTo(PlayerScreen(id = card.id)) }
+	val onOpenSeries = { seriesId: String, seriesName: String-> backStack.goTo(LibraryScreen(seriesId, seriesName)) }
 	val onSeeAll = { section: HomeSectionUi, title: String ->
 		backStack.goTo(
 			HomeSectionScreen(

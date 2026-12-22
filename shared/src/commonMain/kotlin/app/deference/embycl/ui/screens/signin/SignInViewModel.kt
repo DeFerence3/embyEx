@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.deference.embycl.core.networking.DataState.Loading.onFailure
 import app.deference.embycl.core.networking.DataState.Loading.onSuccess
 import app.deference.embycl.domain.model.EmbyUser
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.AuthRepo
-import app.deference.embycl.domain.repository.OfflineUiSession
 import app.deference.embycl.domain.repository.ServerFinderRepo
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +19,7 @@ import org.koin.core.annotation.KoinViewModel
 class SignInViewModel(
 	private val authRepo: AuthRepo,
 	private val serverFinderRepo: ServerFinderRepo,
-	private val session: OfflineUiSession,
+	private val session: AccountSession,
 ) : ViewModel() {
 	
 	private val _state = MutableStateFlow(SignInState())

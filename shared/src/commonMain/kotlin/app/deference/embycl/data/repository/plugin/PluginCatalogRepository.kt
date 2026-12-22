@@ -1,17 +1,17 @@
 package app.deference.embycl.data.repository.plugin
 
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyItemsResult
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.MediaItemsResult
 import app.deference.embycl.domain.model.ServerDetails
 import app.deference.embycl.domain.model.ServerInfo
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.OfflineAccountKey
-import app.deference.embycl.domain.model.EmbyHome
+import app.deference.embycl.domain.model.MediaHome
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
 import app.deference.embycl.domain.model.plugin.PluginCapability
-import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.domain.repository.AccountSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,9 +33,9 @@ import kotlin.time.Duration
 internal class PluginCatalogRepository(
     private val backend: PluginBackend,
     private val hiddenFromResume: HiddenFromResumeStore,
-    private val session: OfflineUiSession,
+    private val session: AccountSession,
 ) {
-    suspend fun serverInfo(account: DownloadConnection.Plugin): ServerDetails = call(account = account) {
+    suspend fun serverInfo(account: AccountConnection.Plugin): ServerDetails = call(account = account) {
         val details = backend.details(id = account.pluginId)
         val info = if (PluginCapability.SERVER_INFO in details.capabilities) {
             backend.serverInfo(account = account)
@@ -50,9 +50,9 @@ internal class PluginCatalogRepository(
 
     /** Like Emby's Home: the visible rows are asked for in parallel, and one failing row doesn't fail Home. */
     suspend fun home(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         layout: HomeLayoutPrefs,
-    ): EmbyHome = supervisorScope {
+    ): MediaHome = supervisorScope {
         val views = libraries(account = account)
         val capabilities = call(account = account) { backend.details(id = account.pluginId) }.capabilities
         val requested = layout.resolvedFor(libraries = views).visibleSections.filter { id ->
@@ -79,14 +79,14 @@ internal class PluginCatalogRepository(
         if (sections.isNotEmpty() && sections.values.all { it == HomeSectionResult.Failed }) {
             throw PluginCallException(failure = PluginFailure.UNAVAILABLE)
         }
-        EmbyHome(
+        MediaHome(
             libraries = views,
             sections = sections,
         )
     }
 
     suspend fun homeSection(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         id: HomeSectionId,
         startIndex: Int,
     ): HomeSectionResult = section(
@@ -96,7 +96,7 @@ internal class PluginCatalogRepository(
     )
 
     suspend fun hideFromResume(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
         hide: Boolean,
     ) = call(account = account) {
@@ -124,32 +124,32 @@ internal class PluginCatalogRepository(
         }
     }
 
-    suspend fun libraries(account: DownloadConnection.Plugin): List<EmbyItem> = call(account = account) {
+    suspend fun libraries(account: AccountConnection.Plugin): List<MediaItem> = call(account = account) {
         backend.libraries(account = account)
     }
 
     /** Asks for as many items as Emby's library screen shows. When the plugin doesn't know the total, it counts what arrived. */
     suspend fun items(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         parentId: String,
         startIndex: Int,
-    ): EmbyItemsResult = call(account = account) {
+    ): MediaItemsResult = call(account = account) {
         val page = backend.children(
             account = account,
             parentId = parentId,
             startIndex = startIndex,
             limit = LIBRARY_PAGE,
         )
-        EmbyItemsResult(
+        MediaItemsResult(
             items = page.items,
             totalRecordCount = page.total ?: (startIndex + page.items.size),
         )
     }
 
     suspend fun search(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         term: String,
-    ): List<EmbyItem> = call(account = account) {
+    ): List<MediaItem> = call(account = account) {
         requireCapability(
             account = account,
             capability = PluginCapability.SEARCH,
@@ -162,9 +162,9 @@ internal class PluginCatalogRepository(
     }
 
     suspend fun item(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         id: String,
-    ): EmbyItem = call(account = account) {
+    ): MediaItem = call(account = account) {
         backend.item(
             account = account,
             itemId = id,
@@ -172,7 +172,7 @@ internal class PluginCatalogRepository(
     }
 
     suspend fun toggleFavorite(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
         isFavorite: Boolean,
     ) = setUserState(
@@ -184,7 +184,7 @@ internal class PluginCatalogRepository(
     )
 
     suspend fun togglePlayed(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
         isPlayed: Boolean,
     ) = setUserState(
@@ -197,7 +197,7 @@ internal class PluginCatalogRepository(
 
     /** One Home row; any failure other than cancellation becomes [HomeSectionResult.Failed], as for Emby. */
     private suspend fun section(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         id: HomeSectionId,
         startIndex: Int,
     ): HomeSectionResult = try {
@@ -239,7 +239,7 @@ internal class PluginCatalogRepository(
 
     /** Without `HIDE_FROM_RESUME`, items hidden on this device are left out of the plugin's row. */
     private suspend fun continueWatching(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         startIndex: Int,
     ): HomeSectionResult {
         val page = backend.section(
@@ -263,7 +263,7 @@ internal class PluginCatalogRepository(
     }
 
     private suspend fun page(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         section: PluginSection,
         startIndex: Int,
         limit: Int,
@@ -281,7 +281,7 @@ internal class PluginCatalogRepository(
     }
 
     private suspend fun setUserState(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
         capability: PluginCapability,
         state: PluginUserState,
@@ -300,7 +300,7 @@ internal class PluginCatalogRepository(
     }
 
     private suspend fun requireCapability(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         capability: PluginCapability,
     ) {
         if (capability !in backend.details(id = account.pluginId).capabilities) {
@@ -310,7 +310,7 @@ internal class PluginCatalogRepository(
 
     /** Expires the account when the plugin says it must sign in again, then rethrows. */
     private suspend fun <T> call(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         block: suspend () -> T,
     ): T = try {
         block()
@@ -319,12 +319,12 @@ internal class PluginCatalogRepository(
         throw exception
     }
 
-    private fun DownloadConnection.Plugin.key() = OfflineAccountKey(
+    private fun AccountConnection.Plugin.key() = OfflineAccountKey(
         serverId = serverId,
         userId = userId,
     )
 
-    private fun EmbyItem.resumePosition(): Duration = userData?.playbackPosition ?: Duration.ZERO
+    private fun MediaItem.resumePosition(): Duration = userData?.playbackPosition ?: Duration.ZERO
 
     private companion object {
         /** Emby's page sizes, so both kinds of account look the same. */

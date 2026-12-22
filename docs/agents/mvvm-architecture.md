@@ -81,9 +81,14 @@ Each screen has this set of files, matching existing screens such as `home` and 
   - Stored formats don't change with the domain model: the data layer keeps its own storage models, so a model change never needs a Room migration on its own.
   - Features that exist only for one server, such as Emby sign-in, may keep that server's name and models.
 - **The active account.** Confirmed with the user on 2026-12-22:
-  - ViewModels and composables never read the global `Session` object. They read the active account through the `OfflineUiSession` port (account, signed-in state, local-files mode, address, sign out), which the rename-only commit renames to `AccountSession`. The app root injects it at the app boundary.
+  - ViewModels and composables never read the global `Session` object. They read the active account through the `AccountSession` port (account, signed-in state, local-files mode, address, sign out). The app root injects it at the app boundary.
   - Signing in makes the account active inside the repository: `AuthRepo.signIn` for Emby, `PluginRepository.signIn` for plugins. The ViewModel only reacts to success or failure, so sign-in results never reach the UI.
   - The port exposes data, not labels: screens choose their own text, such as "Local files", from Compose resources.
+- **Names.** Confirmed with the user on 2026-12-22:
+  - Domain and UI types that every backend shares get neutral names: `MediaItem`, `MediaRepository`, `PlaybackRequest`, `AccountConnection`, `AccountSession`, `UserData`, `Person`, and screens such as `DetailsScreen` and `LibraryScreen`.
+  - Code for one server keeps that server's name: Emby's data classes (`RemoteEmbyRepository`, `EmbyDownload*`, the DTOs, `EmbyModelMapper`), Emby sign-in (`EmbySignInScreen`, `EmbyServer`, `EmbyUser`), and the app's own name (`EmbyExApp`, `EmbyExNav`).
+  - Player screen types start with `PlayerScreen` (`PlayerScreenState`, `PlayerScreenViewModel`), so none shares a name with `:player`'s `PlayerState`.
+  - Where an SDK model has the same name as a domain model, the Android mapper imports the SDK one with an `Sdk` prefix (`MediaItem as SdkMediaItem`).
 
 ## Data
 
@@ -111,7 +116,7 @@ Domain decisions confirmed with the user:
 - **Approval:** approving pins only the certificate fingerprint the user was shown. If the installed key changed in the meantime, the result is `CertificateChanged` and nothing is pinned.
 - **Status:** `PluginStatus` covers trust and installation only. Connection failures of a running plugin surface as call errors, never as a status.
 - **No speculative types:** types like the domain `PluginCapability` are added with the first code that uses them.
-- **Routing by account:** code that must tell Emby and plugin accounts apart reads the sealed `DownloadConnection` from `DownloadEnvironment.connection` (Emby or Plugin, with the plugin and account ids). There is no separate `AccountBackend` or `ActiveAccount` type (confirmed with the user on 2026-12-21). The type is renamed to `AccountConnection` in the rename-only follow-up.
+- **Routing by account:** code that must tell Emby and plugin accounts apart reads the sealed `AccountConnection` from `DownloadEnvironment.connection` (Emby or Plugin, with the plugin and account ids). There is no separate `AccountBackend` or `ActiveAccount` type (confirmed with the user on 2026-12-21).
 - **Activity results stay in the UI:** the sign-in screen's result is an Activity result, so its type belongs to the UI layer, not the domain.
 
 - **UI:** `PluginsScreen` (route), `PluginsScreenContent`, `PluginsViewModel`, `PluginsState` and `PluginsAction` in `ui/screens/plugins/`, plus `components/` for rows and the approval dialog.
@@ -120,7 +125,7 @@ Domain decisions confirmed with the user:
   - It writes the active account through the `internal` `PluginAccountSession` port, not the `Session` object.
   - Revoking the plugin of the active account also signs out (confirmed with the user on 2026-12-21).
   - Stored plugin server ids are namespaced as `plugin:<package>:<server id>`, so one plugin can never address another's accounts or downloads.
-- **Catalogue:** plugin accounts are routed beneath the existing ports (`CatalogRouter : EmbyRepository`), so existing ViewModels don't change.
+- **Catalogue:** plugin accounts are routed beneath the existing ports (`CatalogRouter : MediaRepository`), so existing ViewModels don't change.
   - `PluginCatalogRepository` applies EmbyEx's defaults for missing features, and `PluginModelMapper` maps SDK models onto the domain models, through `PluginTrustPolicy`.
   - A missing feature without a default is hidden, never shown as empty: without `FAVORITES` the Favorites row is left out of Home (confirmed with the user on 2026-12-21).
   - Plugin events are subscribed with playback (checkpoint 4, step 6), not for catalogue screens, so a plugin isn't kept running while Home is open (confirmed with the user on 2026-12-21).

@@ -1,6 +1,6 @@
 package app.deference.embycl.domain.model
 
-data class EmbyItemsResult(
-    val items: List<EmbyItem> = emptyList(),
+data class MediaItemsResult(
+    val items: List<MediaItem> = emptyList(),
     val totalRecordCount: Int = 0,
 )

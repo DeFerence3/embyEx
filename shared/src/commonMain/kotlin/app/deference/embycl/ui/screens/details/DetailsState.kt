@@ -7,7 +7,7 @@ import app.deference.embycl.ui.screens.details.model.PersonUi
 import app.deference.embycl.ui.screens.details.model.SeasonUi
 import app.deference.embycl.ui.screens.downloads.DownloadChoice
 
-data class EmbyDetailsState(
+data class DetailsState(
 	val content: Result<DetailsUi>? = null,
 	val download: DownloadStatusUi = DownloadStatusUi.Idle,
 	val choice: DownloadChoice? = null,

@@ -18,9 +18,9 @@ import org.koin.core.annotation.Single
 @Single(binds = [OfflineServerConnector::class])
 class OfflineServerConnectorImpl(@Named("media_download") private val client: HttpClient) : OfflineServerConnector {
     private val json = Json { ignoreUnknownKeys = true }
-    override suspend fun verify(account: OfflineAccountKey, address: String, connection: DownloadConnection.Emby?): OfflineServerResult = try {
+    override suspend fun verify(account: OfflineAccountKey, address: String, connection: AccountConnection.Emby?): OfflineServerResult = try {
         require(connection == null || (connection.serverId == account.serverId && connection.userId == account.userId))
-        val candidate = DownloadConnection.Emby(account.serverId, account.userId, address, connection?.accessToken ?: "public-probe-only")
+        val candidate = AccountConnection.Emby(account.serverId, account.userId, address, connection?.accessToken ?: "public-probe-only")
         withTimeout(10_000) {
             val server = response(candidate, false, "System", "Info", "Public")
             if (server.first != 200) return@withTimeout OfflineServerResult.UNAVAILABLE
@@ -38,7 +38,7 @@ class OfflineServerConnectorImpl(@Named("media_download") private val client: Ht
     } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); OfflineServerResult.UNAVAILABLE }
     catch (_: Exception) { OfflineServerResult.UNAVAILABLE }
 
-    private suspend fun response(connection: DownloadConnection.Emby, authenticated: Boolean, vararg path: String): Pair<Int, String> =
+    private suspend fun response(connection: AccountConnection.Emby, authenticated: Boolean, vararg path: String): Pair<Int, String> =
         client.prepareRequest(DownloadRequests.metadata(connection, *path, authenticated = authenticated)).execute { response ->
             val channel = response.bodyAsChannel()
             val bytes = channel.readBuffer(64 * 1024L + 1).readByteArray()

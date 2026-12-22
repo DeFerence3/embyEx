@@ -1,9 +1,9 @@
 package app.deference.embycl.data.repository.plugin
 
 import android.os.RemoteException
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.ServerInfo
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginApprovalResult
 import app.deference.embycl.domain.model.plugin.PluginId
@@ -111,18 +111,18 @@ internal class AidlPluginBackend(
         PluginModelMapper.details(info = connections.info(id = id))
     }
 
-    override suspend fun serverInfo(account: DownloadConnection.Plugin): ServerInfo = call(account = account) { client ->
+    override suspend fun serverInfo(account: AccountConnection.Plugin): ServerInfo = call(account = account) { client ->
         val request = ServerInfoRequest(accountId = account.accountId)
         PluginModelMapper.serverInfo(summary = client.getServerInfo(request = request))
     }
 
-    override suspend fun libraries(account: DownloadConnection.Plugin): List<EmbyItem> = call(account = account) { client ->
+    override suspend fun libraries(account: AccountConnection.Plugin): List<MediaItem> = call(account = account) { client ->
         val request = LibrariesRequest(accountId = account.accountId)
         PluginModelMapper.libraries(page = client.getLibraries(request = request))
     }
 
     override suspend fun section(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         section: PluginSection,
         startIndex: Int,
         limit: Int,
@@ -140,7 +140,7 @@ internal class AidlPluginBackend(
     }
 
     override suspend fun children(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         parentId: String,
         startIndex: Int,
         limit: Int,
@@ -158,7 +158,7 @@ internal class AidlPluginBackend(
     }
 
     override suspend fun search(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         term: String,
         limit: Int,
     ): PluginItemPage = call(account = account) { client ->
@@ -175,9 +175,9 @@ internal class AidlPluginBackend(
 
     /** An item without a usable id, or with another item's id, breaks the contract. */
     override suspend fun item(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
-    ): EmbyItem = call(account = account) { client ->
+    ): MediaItem = call(account = account) { client ->
         val request = ItemRequest(
             accountId = account.accountId,
             itemId = itemId,
@@ -188,7 +188,7 @@ internal class AidlPluginBackend(
     }
 
     override suspend fun setUserState(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         itemId: String,
         state: PluginUserState,
         value: Boolean,
@@ -221,7 +221,7 @@ internal class AidlPluginBackend(
     }
 
     private suspend fun <T> call(
-        account: DownloadConnection.Plugin,
+        account: AccountConnection.Plugin,
         block: suspend (MediaPluginClient) -> T,
     ): T = failingAsPluginCall {
         connections.withClient(

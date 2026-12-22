@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.deference.embycl.data.local.database.OfflineStorage
 import app.deference.embycl.data.repository.download.DownloadController
 import app.deference.embycl.data.repository.download.OfflinePlaybackCoordinator
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.model.download.DownloadStatus
 import app.deference.embycl.domain.model.download.LocalPlaybackOutcome
 import app.deference.embycl.domain.model.download.OfflineAsset
@@ -15,6 +15,7 @@ import app.deference.embycl.domain.model.download.OfflinePlayback
 import app.deference.embycl.domain.model.download.StoredDownload
 import app.deference.embycl.domain.model.download.accountKey
 import app.deference.embycl.domain.model.download.mediaKey
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.DownloadEnvironment
 import app.deference.embycl.domain.repository.DownloadScheduling
 import app.deference.embycl.domain.repository.OfflineRepository
@@ -22,7 +23,6 @@ import app.deference.embycl.domain.repository.OfflineServerConnector
 import app.deference.embycl.domain.repository.OfflineServerResult
 import app.deference.embycl.domain.repository.OfflineStorageException
 import app.deference.embycl.domain.repository.OfflineStorageFailure
-import app.deference.embycl.domain.repository.OfflineUiSession
 import io.ktor.http.encodeURLPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,7 +50,7 @@ class OfflineDownloadsViewModel(
     private val storage: OfflineStorage,
     private val controller: DownloadController,
     private val environment: DownloadEnvironment,
-    private val session: OfflineUiSession,
+    private val session: AccountSession,
     private val connector: OfflineServerConnector,
     private val playback: OfflinePlaybackCoordinator,
 ) : ViewModel() {
@@ -254,8 +254,8 @@ class OfflineDownloadsViewModel(
             try {
                 // A typed address can only reach an Emby server; a plugin account's token-less probe never matches.
                 val emby = when (connection) {
-                    is DownloadConnection.Emby -> connection
-                    is DownloadConnection.Plugin, null -> null
+                    is AccountConnection.Emby -> connection
+                    is AccountConnection.Plugin, null -> null
                 }
                 val result = connector.verify(account.key, address, emby)
                 if (session.account.value?.key != account.key || environment.connection.value !== connection) return@launch

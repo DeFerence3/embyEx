@@ -2,17 +2,17 @@ package app.deference.embycl.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.domain.model.EmbyHome
-import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.EmbyServer
+import app.deference.embycl.domain.model.MediaHome
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.download.DownloadRequest
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.DownloadsRepo
-import app.deference.embycl.domain.repository.EmbyRepository
 import app.deference.embycl.domain.repository.HomeLayoutRepository
-import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.domain.repository.MediaRepository
 import app.deference.embycl.domain.repository.ServerFinderRepo
 import app.deference.embycl.domain.repository.ServerReconnector
 import app.deference.embycl.ui.screens.downloads.DownloadChoice
@@ -32,9 +32,9 @@ import org.koin.core.annotation.KoinViewModel
 
 @KoinViewModel
 class HomeViewModel(
-	private val repository: EmbyRepository,
+	private val repository: MediaRepository,
 	private val reconnector: ServerReconnector,
-	private val session: OfflineUiSession,
+	private val session: AccountSession,
 	private val layoutRepository: HomeLayoutRepository,
 	private val downloads: DownloadsRepo,
 	private val serverFinder: ServerFinderRepo,
@@ -48,7 +48,7 @@ class HomeViewModel(
 	)
 	val state: StateFlow<HomeState> = _state.asStateFlow()
 	private var layout: HomeLayoutPrefs? = null
-	private var home: EmbyHome? = null
+	private var home: MediaHome? = null
 	private var loadJob: Job? = null
 	private var retryJob: Job? = null
 	private var watchedJob: Job? = null
@@ -131,7 +131,7 @@ class HomeViewModel(
 	}
 
 	private fun HomeState.remapped(
-		home: EmbyHome,
+		home: MediaHome,
 		layout: HomeLayoutPrefs,
 	): HomeState {
 		val resolved = layout.resolvedFor(libraries = home.libraries)
@@ -523,6 +523,6 @@ class HomeViewModel(
 	}
 }
 
-private fun EmbyHome.findItem(itemId: String): EmbyItem? = sections.values
+private fun MediaHome.findItem(itemId: String): MediaItem? = sections.values
 	.filterIsInstance<HomeSectionResult.Loaded>()
 	.firstNotNullOfOrNull { result -> result.items.firstOrNull { it.id == itemId } }

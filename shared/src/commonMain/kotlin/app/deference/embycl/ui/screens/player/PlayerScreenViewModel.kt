@@ -2,8 +2,8 @@ package app.deference.embycl.ui.screens.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.domain.model.EmbyPlaybackEvent
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.model.PlaybackEvent
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -17,14 +17,14 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 @KoinViewModel
-internal class EmbyPlayerViewModel(
-    @InjectedParam private val destination: EmbyPlayerScreen,
-    private val repository: EmbyRepository,
+internal class PlayerScreenViewModel(
+    @InjectedParam private val destination: PlayerScreen,
+    private val repository: MediaRepository,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(value = EmbyPlayerState())
+    private val mutableState = MutableStateFlow(value = PlayerScreenState())
     val state = mutableState.asStateFlow()
-    private val updates = Channel<EmbyPlayerAction.Update>(capacity = Channel.CONFLATED)
-    private var pendingSave: EmbyPlayerAction.Update? = null
+    private val updates = Channel<PlayerScreenAction.Update>(capacity = Channel.CONFLATED)
+    private var pendingSave: PlayerScreenAction.Update? = null
     private var reportedSession: String? = null
     private var preparation: Job? = null
     private var started = false
@@ -36,28 +36,28 @@ internal class EmbyPlayerViewModel(
     }
 
     fun onAction(
-        action: EmbyPlayerAction,
+        action: PlayerScreenAction,
     ) {
         when (action) {
-            EmbyPlayerAction.Start -> if (!started) {
+            PlayerScreenAction.Start -> if (!started) {
                 started = true
                 prepare()
             }
-            EmbyPlayerAction.Retry -> prepare()
-            is EmbyPlayerAction.Update -> {
+            PlayerScreenAction.Retry -> prepare()
+            is PlayerScreenAction.Update -> {
                 if (state.value.request?.sessionId == action.request.sessionId && !state.value.saving) {
                     if (action.finished) mutableState.update { it.copy(saving = true) }
                     updates.trySend(element = action)
                 }
             }
-            EmbyPlayerAction.RetrySave -> pendingSave?.let { update ->
+            PlayerScreenAction.RetrySave -> pendingSave?.let { update ->
                 if (!state.value.saving) {
                     pendingSave = null
                     mutableState.update { it.copy(saving = update.finished, saveFailed = false) }
                     updates.trySend(element = update)
                 }
             }
-            EmbyPlayerAction.DismissSaveError -> {
+            PlayerScreenAction.DismissSaveError -> {
                 val leaving = pendingSave?.finished == true
                 pendingSave = null
                 mutableState.update { it.copy(saveFailed = false, finished = leaving) }
@@ -84,7 +84,7 @@ internal class EmbyPlayerViewModel(
     }
 
     private suspend fun savePlayback(
-        update: EmbyPlayerAction.Update,
+        update: PlayerScreenAction.Update,
     ) {
         val milliseconds = update.position.positionMs
         if (milliseconds == null || milliseconds !in 0..Long.MAX_VALUE / 10_000L) {
@@ -96,7 +96,7 @@ internal class EmbyPlayerViewModel(
                 repository.reportPlayback(
                     request = update.request,
                     position = milliseconds.milliseconds,
-                    event = EmbyPlaybackEvent.Started,
+                    event = PlaybackEvent.Started,
                     isPaused = update.position.paused,
                 )
                 reportedSession = update.request.sessionId
@@ -104,7 +104,7 @@ internal class EmbyPlayerViewModel(
             repository.reportPlayback(
                 request = update.request,
                 position = milliseconds.milliseconds,
-                event = if (update.finished) EmbyPlaybackEvent.Stopped else EmbyPlaybackEvent.Progress,
+                event = if (update.finished) PlaybackEvent.Stopped else PlaybackEvent.Progress,
                 isPaused = update.position.paused,
             )
             pendingSave = null

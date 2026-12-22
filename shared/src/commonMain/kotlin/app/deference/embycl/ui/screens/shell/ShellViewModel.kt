@@ -2,8 +2,8 @@ package app.deference.embycl.ui.screens.shell
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.domain.repository.EmbyRepository
-import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.domain.repository.AccountSession
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,8 +16,8 @@ import org.koin.core.annotation.KoinViewModel
 
 @KoinViewModel
 class ShellViewModel(
-    private val session: OfflineUiSession,
-    private val repository: EmbyRepository,
+    private val session: AccountSession,
+    private val repository: MediaRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ShellState())
     val state = _state.asStateFlow()

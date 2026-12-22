@@ -1,6 +1,6 @@
 package app.deference.embycl.data.repository.plugin
 
-import app.deference.embycl.domain.model.download.DownloadConnection
+import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.repository.OfflineServerResult
 import org.koin.core.annotation.Single
 
@@ -13,7 +13,7 @@ internal class PluginServerConnector(
      * A plugin that is no longer approved counts as unavailable, so the account
      * stays and works again once the plugin is approved again.
      */
-    suspend fun verify(connection: DownloadConnection.Plugin): OfflineServerResult = when (
+    suspend fun verify(connection: AccountConnection.Plugin): OfflineServerResult = when (
         val check = backend.verifyAccount(
             id = connection.pluginId,
             accountId = connection.accountId,

@@ -8,34 +8,34 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import app.deference.embycl.ui.Screen
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.screens.downloads.rememberDownloadPermissionRequest
-import app.deference.embycl.ui.screens.library.EmbyLibraryScreen
-import app.deference.embycl.ui.screens.player.EmbyPlayerScreen
+import app.deference.embycl.ui.screens.library.LibraryScreen
+import app.deference.embycl.ui.screens.player.PlayerScreen
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Serializable
-data class EmbyDetailsScreen(val id: String) : Screen {
+data class DetailsScreen(val id: String) : Screen {
 
 	@Composable
 	override fun Content() {
 		val navigator = LocalNavigator.current
-		val viewModel = koinViewModel<EmbyDetailsVM>(parameters = { parametersOf(id) })
+		val viewModel = koinViewModel<DetailsViewModel>(parameters = { parametersOf(id) })
 		val state by viewModel.state.collectAsStateWithLifecycle()
 		val permission = rememberDownloadPermissionRequest()
 
 		LifecycleResumeEffect(key1 = id) {
-			viewModel.onAction(action = EmbyDetailsAction.Retry)
+			viewModel.onAction(action = DetailsAction.Retry)
 			onPauseOrDispose { }
 		}
-		EmbyDetailsScreenContent(
+		DetailsScreenContent(
 			state = state,
 			onAction = viewModel::onAction,
 			onBack = { navigator.goBack() },
-			onPlay = dropUnlessResumed { navigator.goTo(destination = EmbyPlayerScreen(id = id)) },
+			onPlay = dropUnlessResumed { navigator.goTo(destination = PlayerScreen(id = id)) },
 			onPlayFromServer = dropUnlessResumed {
 				navigator.goTo(
-					destination = EmbyPlayerScreen(
+					destination = PlayerScreen(
 						id = id,
 						fromServer = true,
 					),
@@ -43,18 +43,18 @@ data class EmbyDetailsScreen(val id: String) : Screen {
 			},
 			onConfirmDownload = { source ->
 				permission { _ ->
-					if (viewModel.state.value.choice?.selected == source.key) viewModel.onAction(action = EmbyDetailsAction.ConfirmDownload)
+					if (viewModel.state.value.choice?.selected == source.key) viewModel.onAction(action = DetailsAction.ConfirmDownload)
 				}
 			},
 			onOpenSeries = { seriesId, seriesName ->
 				navigator.goTo(
-					destination = EmbyLibraryScreen(
+					destination = LibraryScreen(
 						id = seriesId,
 						title = seriesName,
 					),
 				)
 			},
-			onOpenEpisode = { episodeId -> navigator.goTo(destination = EmbyDetailsScreen(id = episodeId)) },
+			onOpenEpisode = { episodeId -> navigator.goTo(destination = DetailsScreen(id = episodeId)) },
 		)
 	}
 }

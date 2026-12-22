@@ -15,8 +15,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.ContentScale
-import app.deference.embycl.domain.model.EmbyPlaybackItem
-import app.deference.embycl.domain.model.EmbyPlaybackRequest
+import app.deference.embycl.domain.model.PlaybackItem
+import app.deference.embycl.domain.model.PlaybackRequest
 import app.deference.embycl.ui.core.SettingsPreferences
 import app.deference.embycl.ui.player.LocalPlayerArtwork
 import app.deference.embycl.ui.player.PlayerQueue
@@ -44,10 +44,10 @@ import embyex.shared.generated.resources.player_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun EmbyPlayerContent(
-    state: EmbyPlayerState,
+internal fun PlayerScreenContent(
+    state: PlayerScreenState,
     localRequest: LocalPlaybackRequest?,
-    onAction: (EmbyPlayerAction) -> Unit,
+    onAction: (PlayerScreenAction) -> Unit,
     onLocalProgress: (String, LocalPlaybackResult) -> Unit,
     onLocalResult: (String, LocalPlaybackResult) -> Unit,
     onBack: () -> Unit,
@@ -83,10 +83,10 @@ internal fun EmbyPlayerContent(
                                 onAutoplayChange = SettingsPreferences::setAutoplayNext,
                             ),
                         ),
-                        onProgress = { onAction(EmbyPlayerAction.Update(request = request, position = it)) },
-                        onClose = { onAction(EmbyPlayerAction.Update(request = request, position = it, finished = true)) },
+                        onProgress = { onAction(PlayerScreenAction.Update(request = request, position = it)) },
+                        onClose = { onAction(PlayerScreenAction.Update(request = request, position = it, finished = true)) },
                         onNavigate = { position, itemId ->
-                            onAction(EmbyPlayerAction.Update(request = request, position = position, finished = true, nextItemId = itemId))
+                            onAction(PlayerScreenAction.Update(request = request, position = position, finished = true, nextItemId = itemId))
                         },
                         subtitleStyle = SettingsPreferences.subtitleStyle,
                         onSubtitleStyleChange = SettingsPreferences::updateSubtitleStyle,
@@ -108,7 +108,7 @@ internal fun EmbyPlayerContent(
                 ) {
                     if (state.failed) {
                         Text(text = stringResource(resource = Res.string.player_error))
-                        Button(onClick = { onAction(EmbyPlayerAction.Retry) }) {
+                        Button(onClick = { onAction(PlayerScreenAction.Retry) }) {
                             Text(text = stringResource(resource = Res.string.player_retry))
                         }
                     } else if (state.preparing) {
@@ -129,16 +129,16 @@ internal fun EmbyPlayerContent(
             }
         }
         if (state.saveFailed) AlertDialog(
-            onDismissRequest = { onAction(EmbyPlayerAction.DismissSaveError) },
+            onDismissRequest = { onAction(PlayerScreenAction.DismissSaveError) },
             title = { Text(text = stringResource(resource = Res.string.player_save_title)) },
             text = { Text(text = stringResource(resource = Res.string.player_save_error)) },
             confirmButton = {
-                TextButton(onClick = { onAction(EmbyPlayerAction.RetrySave) }) {
+                TextButton(onClick = { onAction(PlayerScreenAction.RetrySave) }) {
                     Text(text = stringResource(resource = Res.string.player_retry))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { onAction(EmbyPlayerAction.DismissSaveError) }) {
+                TextButton(onClick = { onAction(PlayerScreenAction.DismissSaveError) }) {
                     Text(text = stringResource(resource = Res.string.player_dismiss))
                 }
             },
@@ -147,11 +147,11 @@ internal fun EmbyPlayerContent(
 }
 
 /** "Northbound · S2 · E5" above the title for episodes; null for films. */
-private fun EmbyPlaybackItem.subtitle(): String? = episodeLabel?.let { label ->
+private fun PlaybackItem.subtitle(): String? = episodeLabel?.let { label ->
     listOfNotNull(seriesName, label).joinToString(separator = " · ")
 }
 
-private fun EmbyPlaybackItem.queueEntry(): PlayerQueueEntry = PlayerQueueEntry(
+private fun PlaybackItem.queueEntry(): PlayerQueueEntry = PlayerQueueEntry(
     id = id,
     label = episodeLabel.orEmpty(),
     title = title,
@@ -160,7 +160,7 @@ private fun EmbyPlaybackItem.queueEntry(): PlayerQueueEntry = PlayerQueueEntry(
 )
 
 /** Episodes get a queue (possibly empty after the finale); films and other videos get none. */
-private fun EmbyPlaybackRequest.playerQueue(
+private fun PlaybackRequest.playerQueue(
     autoplay: Boolean,
     onAutoplayChange: (Boolean) -> Unit,
 ): PlayerQueue? {

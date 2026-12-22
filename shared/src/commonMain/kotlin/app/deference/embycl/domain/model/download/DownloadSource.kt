@@ -1,6 +1,6 @@
 package app.deference.embycl.domain.model.download
 
-import app.deference.embycl.domain.model.EmbyMediaStream
+import app.deference.embycl.domain.model.MediaStream
 import kotlin.time.Duration
 
 data class DownloadSource(
@@ -9,6 +9,6 @@ data class DownloadSource(
     val container: String,
     val sizeBytes: Long?,
     val runtime: Duration?,
-    val streams: List<EmbyMediaStream>,
+    val streams: List<MediaStream>,
     val subtitles: List<DownloadSubtitle>,
 )

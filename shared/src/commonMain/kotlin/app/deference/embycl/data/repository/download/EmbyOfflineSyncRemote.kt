@@ -20,7 +20,7 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
     private val connector: OfflineServerConnector) : OfflineSyncRemote {
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun read(connection: DownloadConnection, itemId: String): OfflineRemoteMedia = bounded {
+    override suspend fun read(connection: AccountConnection, itemId: String): OfflineRemoteMedia = bounded {
         val emby = emby(connection)
         verify(emby)
         val body = response(DownloadRequests.metadata(emby, "Users", emby.userId, "Items", itemId))
@@ -34,7 +34,7 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
         OfflineRemoteMedia(EmbyModelMapper.item(item = item), JsonObject(userData.filterKeys { it in userDataFields }))
     }
 
-    override suspend fun write(connection: DownloadConnection, itemId: String, userData: JsonObject) {
+    override suspend fun write(connection: AccountConnection, itemId: String, userData: JsonObject) {
         bounded {
             val emby = emby(connection)
             verify(emby)
@@ -47,12 +47,12 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
     }
 
     // Emby can't serve a plugin account; plugin sync comes with offline parity.
-    private fun emby(connection: DownloadConnection): DownloadConnection.Emby = when (connection) {
-        is DownloadConnection.Emby -> connection
-        is DownloadConnection.Plugin -> fail(OfflineSyncFailure.UNSUPPORTED)
+    private fun emby(connection: AccountConnection): AccountConnection.Emby = when (connection) {
+        is AccountConnection.Emby -> connection
+        is AccountConnection.Plugin -> fail(OfflineSyncFailure.UNSUPPORTED)
     }
 
-    private suspend fun verify(connection: DownloadConnection.Emby) {
+    private suspend fun verify(connection: AccountConnection.Emby) {
         when (connector.verify(OfflineAccountKey(connection.serverId, connection.userId), connection.baseUrl, connection)) {
             OfflineServerResult.CONNECTED -> Unit
             OfflineServerResult.SIGN_IN_REQUIRED -> fail(OfflineSyncFailure.AUTHENTICATION)

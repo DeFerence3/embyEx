@@ -1,6 +1,6 @@
 package app.deference.embycl.domain.model.download
 
-import app.deference.embycl.domain.model.EmbyUserData
+import app.deference.embycl.domain.model.UserData
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
@@ -16,11 +16,11 @@ data class PlaybackSyncAttempt(val revision: Long, val userData: JsonObject)
 
 data class PlaybackSyncJournal(
     val block: PlaybackSyncBlock? = null,
-    val serverState: EmbyUserData? = null,
+    val serverState: UserData? = null,
     val attempt: PlaybackSyncAttempt? = null,
 )
 
-fun EmbyUserData.sameWatchState(other: EmbyUserData): Boolean =
+fun UserData.sameWatchState(other: UserData): Boolean =
     playbackPosition == other.playbackPosition && played == other.played &&
         playCount == other.playCount && lastPlayedDate == other.lastPlayedDate
 

@@ -74,9 +74,9 @@ import embyex.shared.generated.resources.details_notice_watched_failed
 import org.jetbrains.compose.resources.getString
 
 @Composable
-internal fun EmbyDetailsScreenContent(
-    state: EmbyDetailsState,
-    onAction: (EmbyDetailsAction) -> Unit,
+internal fun DetailsScreenContent(
+    state: DetailsState,
+    onAction: (DetailsAction) -> Unit,
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onPlayFromServer: () -> Unit,
@@ -96,9 +96,9 @@ internal fun EmbyDetailsScreenContent(
             duration = if (notice == DetailsNotice.MarkedWatched) SnackbarDuration.Long else SnackbarDuration.Short,
         )
         if (result == SnackbarResult.ActionPerformed && notice == DetailsNotice.MarkedWatched) {
-            currentOnAction(EmbyDetailsAction.UndoWatched)
+            currentOnAction(DetailsAction.UndoWatched)
         }
-        currentOnAction(EmbyDetailsAction.DismissNotice)
+        currentOnAction(DetailsAction.DismissNotice)
     }
 
     Surface(
@@ -135,8 +135,8 @@ internal fun EmbyDetailsScreenContent(
     if (state.confirmRemove) {
         RemoveDownloadDialog(
             title = state.content?.getOrNull()?.title.orEmpty(),
-            onConfirm = { onAction(EmbyDetailsAction.ConfirmRemoveDownload) },
-            onDismiss = { onAction(EmbyDetailsAction.DismissRemoveDownload) },
+            onConfirm = { onAction(DetailsAction.ConfirmRemoveDownload) },
+            onDismiss = { onAction(DetailsAction.DismissRemoveDownload) },
         )
     }
     state.choice?.let { choice ->
@@ -145,26 +145,26 @@ internal fun EmbyDetailsScreenContent(
             sources = choice.sources,
             selectedKey = choice.selected,
             serverAvailable = !state.isOffline,
-            onSelect = { key -> onAction(EmbyDetailsAction.SelectSource(key = key)) },
+            onSelect = { key -> onAction(DetailsAction.SelectSource(key = key)) },
             onConfirm = onConfirmDownload,
-            onDismiss = { onAction(EmbyDetailsAction.DismissDownload) },
+            onDismiss = { onAction(DetailsAction.DismissDownload) },
             isSubmitting = choice.submitting,
         )
     }
     state.selectedPerson?.let { person ->
         ViewCrewDialog(
             person = person,
-            onDismiss = { onAction(EmbyDetailsAction.DismissPerson) },
+            onDismiss = { onAction(DetailsAction.DismissPerson) },
         )
     }
 }
 
 @Composable
 private fun ScaledDetails(
-    state: EmbyDetailsState,
+    state: DetailsState,
     scrollState: ScrollState,
     snackbar: SnackbarHostState,
-    onAction: (EmbyDetailsAction) -> Unit,
+    onAction: (DetailsAction) -> Unit,
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onPlayFromServer: () -> Unit,
@@ -193,7 +193,7 @@ private fun ScaledDetails(
         val collapsed by remember(threshold) { derivedStateOf { scrollState.value > threshold } }
         when {
             content == null -> DetailsLoading(layout = layout)
-            details == null -> DetailsLoadError(onRetry = { onAction(EmbyDetailsAction.Retry) })
+            details == null -> DetailsLoadError(onRetry = { onAction(DetailsAction.Retry) })
             else -> LoadedDetails(
                 details = details,
                 state = state,
@@ -233,11 +233,11 @@ private suspend fun DetailsNotice.message(): String = when (this) {
 @Composable
 private fun LoadedDetails(
     details: DetailsUi,
-    state: EmbyDetailsState,
+    state: DetailsState,
     layout: DetailsLayout,
     viewportHeight: Dp,
     scrollState: ScrollState,
-    onAction: (EmbyDetailsAction) -> Unit,
+    onAction: (DetailsAction) -> Unit,
     onPlay: () -> Unit,
     onPlayFromServer: () -> Unit,
     onOpenSeries: (seriesId: String, seriesName: String) -> Unit,
@@ -299,11 +299,11 @@ private fun LoadedDetails(
                     download = state.download,
                     togglesEnabled = !state.isOffline,
                     fillWidth = compact,
-                    onToggleFavorite = { onAction(EmbyDetailsAction.ToggleFavorite) },
-                    onToggleWatched = { onAction(EmbyDetailsAction.ToggleWatched) },
-                    onDownload = { onAction(EmbyDetailsAction.Download) },
+                    onToggleFavorite = { onAction(DetailsAction.ToggleFavorite) },
+                    onToggleWatched = { onAction(DetailsAction.ToggleWatched) },
+                    onDownload = { onAction(DetailsAction.Download) },
                     onPlayFromServer = onPlayFromServer,
-                    onRemoveDownload = { onAction(EmbyDetailsAction.RequestRemoveDownload) },
+                    onRemoveDownload = { onAction(DetailsAction.RequestRemoveDownload) },
                 )
                 DetailsTrackChips(
                     audioTracks = details.audioTracks,
@@ -311,8 +311,8 @@ private fun LoadedDetails(
                     selectedAudioIndex = state.selectedAudioIndex,
                     selectedSubtitleIndex = state.selectedSubtitleIndex,
                     useSheet = compact,
-                    onSelectAudio = { index -> onAction(EmbyDetailsAction.SelectAudio(index = index)) },
-                    onSelectSubtitle = { index -> onAction(EmbyDetailsAction.SelectSubtitle(index = index)) },
+                    onSelectAudio = { index -> onAction(DetailsAction.SelectAudio(index = index)) },
+                    onSelectSubtitle = { index -> onAction(DetailsAction.SelectSubtitle(index = index)) },
                 )
                 if (season is SeasonUi.Loaded) {
                     DetailsEpisodeNav(
@@ -396,7 +396,7 @@ private fun Rails(
     season: SeasonUi,
     horizontalPadding: Dp,
     showScrollButtons: Boolean,
-    onAction: (EmbyDetailsAction) -> Unit,
+    onAction: (DetailsAction) -> Unit,
     onOpenEpisode: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(space = 32.dp)) {
@@ -405,13 +405,13 @@ private fun Rails(
             horizontalPadding = horizontalPadding,
             showScrollButtons = showScrollButtons,
             onOpenEpisode = onOpenEpisode,
-            onRetry = { onAction(EmbyDetailsAction.Retry) },
+            onRetry = { onAction(DetailsAction.Retry) },
         )
         DetailsPeopleRail(
             people = details.people,
             horizontalPadding = horizontalPadding,
             showScrollButtons = showScrollButtons,
-            onPersonClick = { person -> onAction(EmbyDetailsAction.ShowPerson(person = person)) },
+            onPersonClick = { person -> onAction(DetailsAction.ShowPerson(person = person)) },
         )
     }
 }

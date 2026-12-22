@@ -1,6 +1,6 @@
 package app.deference.embycl.domain.model
 
-data class EmbyPerson(
+data class Person(
     val name: String? = null,
     val role: String? = null,
     val kind: PersonKind = PersonKind.OTHER,

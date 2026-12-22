@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.ui.Screen
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalNavigator
@@ -70,7 +70,7 @@ internal fun HomeSectionContent(
     state: HomeSectionState,
     onAction: (HomeSectionAction) -> Unit,
     onBack: () -> Unit,
-    onOpen: (EmbyItem) -> Unit,
+    onOpen: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -112,11 +112,11 @@ internal fun HomeSectionContent(
 
 @Composable
 private fun SectionGrid(
-    items: List<EmbyItem>,
+    items: List<MediaItem>,
     loadingMore: Boolean,
     canLoadMore: Boolean,
     onLoadMore: () -> Unit,
-    onOpen: (EmbyItem) -> Unit,
+    onOpen: (MediaItem) -> Unit,
 ) {
     val episodes = items.isNotEmpty() && items.all { it.isEpisode() }
     // Same column rules as Library: episode lists by window size, posters adaptive to text size.
