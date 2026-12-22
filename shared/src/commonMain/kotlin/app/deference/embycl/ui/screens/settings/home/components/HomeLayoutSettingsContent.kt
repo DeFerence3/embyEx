@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +41,8 @@ import app.deference.embycl.ui.core.components.DetailTopBar
 import app.deference.embycl.ui.core.components.ExpressiveLoading
 import app.deference.embycl.ui.core.focusRing
 import app.deference.embycl.ui.core.components.InfoHeader
-import app.deference.embycl.ui.screens.settings.components.calculateShape
+import app.deference.embycl.ui.screens.settings.components.SettingsChoiceGroup
+import app.deference.embycl.ui.core.components.ItemPosition
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsAction
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsState
 import embyex.shared.generated.resources.Res
@@ -77,7 +74,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun HomeLayoutSettingsContent(
     state: HomeLayoutSettingsState,
     onAction: (HomeLayoutSettingsAction) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val koasty = LocalKoasty.current
@@ -155,7 +152,7 @@ private fun LayoutList(
             }
         }
         item(key = "top") {
-            ChoiceGroup(
+            SettingsChoiceGroup(
                 title = stringResource(resource = Res.string.home_edit_top),
                 options = listOf(
                     HomeTop.ContinueWatching to stringResource(resource = Res.string.home_edit_top_continue),
@@ -163,10 +160,11 @@ private fun LayoutList(
                 ),
                 selected = state.top,
                 onSelect = { onAction(HomeLayoutSettingsAction.SetTop(top = it)) },
+                modifier = Modifier.padding(top = 28.dp),
             )
         }
         item(key = "card-size") {
-            ChoiceGroup(
+            SettingsChoiceGroup(
                 title = stringResource(resource = Res.string.home_edit_card_size),
                 options = listOf(
                     HomeCardSize.Comfortable to stringResource(resource = Res.string.home_edit_card_comfortable),
@@ -174,6 +172,7 @@ private fun LayoutList(
                 ),
                 selected = state.cardSize,
                 onSelect = { onAction(HomeLayoutSettingsAction.SetCardSize(size = it)) },
+                modifier = Modifier.padding(top = 28.dp),
             )
         }
         item(key = "sections-title") {
@@ -192,10 +191,10 @@ private fun LayoutList(
         ) { index, row ->
             HomeLayoutSectionRow(
                 row = row,
-                shape = calculateShape(
+                shape = ItemPosition.of(
                     index = index,
                     lastIndex = state.rows.lastIndex,
-                ),
+                ).shape,
                 onToggle = { onAction(HomeLayoutSettingsAction.ToggleSection(key = row.key)) },
                 onMove = { up ->
                     onAction(
@@ -224,37 +223,6 @@ private fun LayoutList(
                     text = stringResource(resource = Res.string.home_edit_reset),
                     modifier = Modifier.padding(start = 8.dp),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun <T> ChoiceGroup(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-) {
-    Column(
-        modifier = Modifier.padding(top = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
-    ) {
-        InfoHeader(
-            title = title,
-            onRefresh = null,
-        )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = options.size,
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(text = label) }
             }
         }
     }

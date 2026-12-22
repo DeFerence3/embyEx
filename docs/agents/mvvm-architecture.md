@@ -151,6 +151,17 @@ Domain decisions confirmed with the user:
   - The ViewModel puts the screen in its state. The route opens it with `rememberPluginSignInLauncher` (an `expect` function), acknowledges, and sends back what the screen returned as an action. `PluginSignInOutcome` is a UI type, like the Activity result it comes from.
   - On Android the launcher builds the intent and reads the result with the data layer's `PluginSetupIntents`, so `:pluginsdk` stays out of UI code.
   - When an account is already active, the Plugins page asks first, because the plugin account replaces it and the old account needs a new sign-in.
+- **Settings** (confirmed with the user on 2026-12-22):
+  - Settings is a list of categories, each opening its own page. It uses Material 3's list-detail pane for Navigation 3, `ListDetailSceneStrategy` from `org.jetbrains.compose.material3.adaptive:adaptive-navigation3` (1.3.0, verified on klibs.io and Maven Central for Android, desktop and both iOS targets). The API is experimental, so every use of it and its opt-in stay in `settings/SettingsPanes.kt`; `EmbyExNav` calls those helpers without opting in.
+  - The list is `SettingsScreen` with `listPane` metadata. Each page is a `SettingsPageScreen(page)` entry with `detailPane` metadata and its own route, in its own package under `settings/`.
+  - The categories are Home, Plugins, Playback (where the platform has it), Appearance, Server and About. About holds the update check and the beta-updates toggle; there is no separate Updates page. The app version sits centered at the bottom of the list.
+  - A page gets a ViewModel only when it has presentation logic: Server (refresh) and About (changelog) do, as do Plugins and Edit Home. Appearance reads the app-wide `SettingsPreferences` in its route, and About sends update actions to the app-wide `AppUpdateVM`, which owns the update dialog.
+  - On two panes the detail pane is never empty: when only the list is on the back stack, `SettingsRoute` opens the first category beside it.
+  - Grouped cards take their corner shape from `ItemPosition` in `ui/core/components` (`ItemPosition.of(index, lastIndex).shape`). Its `shape` is a getter: a stored property in the sealed base class would be computed while each data object is still being constructed, and `when` would throw.
+  - A category row has selection semantics only while a page is shown beside the list, as a navigation drawer item does (`Role.Tab`, so only the open page is announced as selected). On one pane it is a plain button.
+  - Choosing a category while a page is shown beside the list replaces that page (`Navigator.replaceTop`) instead of stacking pages. The list’s back button closes Settings together with its page (`Navigator.leave`).
+  - Pages also opened from elsewhere keep a plain screen with no pane metadata: `PluginsScreen` from the sign-in screen, `HomeLayoutSettingsScreen` from Home. A detail entry without the list beneath it would show an empty list pane.
+  - A page hides its back button while `LocalListDetailSceneScope` is set, meaning it is shown beside the list.
 
 ## Sources
 
@@ -163,3 +174,4 @@ Domain decisions confirmed with the user:
 - [UI events](https://developer.android.com/topic/architecture/ui-layer/events)
 - [Domain layer](https://developer.android.com/topic/architecture/domain-layer)
 - [Data layer](https://developer.android.com/topic/architecture/data-layer)
+- [Material list-detail recipe for Navigation 3](https://developer.android.com/guide/navigation/navigation-3/recipes/material-listdetail) and the [`ListDetailSceneStrategy` reference](https://developer.android.com/reference/kotlin/androidx/compose/material3/adaptive/navigation3/ListDetailSceneStrategy): list and detail entries are marked with metadata, and the strategy shows them side by side when the window is wide enough.

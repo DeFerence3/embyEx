@@ -33,6 +33,7 @@ ktor = "3.6.2"
 coil = "3.6.3"
 
 androidx-nav3 = "1.2.0"
+material3Adaptive = "1.3.0"
 
 nucleus = "3.0.0"
 
@@ -120,7 +121,8 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 
 jmdns = { module = "org.jmdns:jmdns", version = "3.6.5" }
 
-material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version = "1.3.0" }
+material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "material3Adaptive" }
+material3-adaptive-navigation3 = { module = "org.jetbrains.compose.material3.adaptive:adaptive-navigation3", version.ref = "material3Adaptive" }
 material3-adaptive-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version = "1.13.0" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 
