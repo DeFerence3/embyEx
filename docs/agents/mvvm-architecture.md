@@ -164,6 +164,7 @@ Domain decisions confirmed with the user:
   - Choosing a category while a page is shown beside the list replaces that page (`Navigator.replaceTop`) instead of stacking pages. The list’s back button closes Settings together with its page (`Navigator.leave`).
   - Pages also opened from elsewhere keep a plain screen with no pane metadata: `PluginsScreen` from the sign-in screen, `HomeLayoutSettingsScreen` from Home. A detail entry without the list beneath it would show an empty list pane.
   - A page hides its back button while `LocalListDetailSceneScope` is set, meaning it is shown beside the list.
+  - Going from two panes to one keeps the page that was shown beside the list on top, even when Settings opened it by itself; Back then returns to the list (confirmed with the user on 2026-12-22).
 
 ## Sources
 
