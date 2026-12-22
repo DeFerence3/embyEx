@@ -128,7 +128,8 @@ Domain decisions confirmed with the user:
 - **Catalogue:** plugin accounts are routed beneath the existing ports (`CatalogRouter : MediaRepository`), so existing ViewModels don't change.
   - `PluginCatalogRepository` applies EmbyEx's defaults for missing features, and `PluginModelMapper` maps SDK models onto the domain models, through `PluginTrustPolicy`.
   - A missing feature without a default is hidden, never shown as empty: without `FAVORITES` the Favorites row is left out of Home (confirmed with the user on 2026-12-21).
-  - Plugin events are subscribed with playback (checkpoint 4, step 6), not for catalogue screens, so a plugin isn't kept running while Home is open (confirmed with the user on 2026-12-21).
+  - Plugin events: `PluginEventListener` listens while the app is visible and a plugin account is active. It is started from the app root with the same visibility signal as the reconnect loop (confirmed with the user on 2026-12-22, replacing the 2026-12-21 choice to listen only during playback).
+  - `CHANGED` reloads through `MediaRepository.changes`, at most once every 5 seconds. `ACCOUNT_INVALID` expires the account and empties its image access.
 - **Playback** (confirmed with the user on 2026-12-22):
   - A `PlaybackRequest` holds its queue, a `PlaybackStream` for the selected item only, and the `AccountConnection` that started it. `MediaRepository.playAt` makes the stream for another item, because a plugin's stream can expire. Emby builds its address locally, so it works as before.
   - Playback calls go to the account that started the request, and fail once another account is active.

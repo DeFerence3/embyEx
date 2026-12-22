@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.data.repository.download.OfflineReconnection
+import app.deference.embycl.data.repository.plugin.PluginEventListener
 import app.deference.embycl.ui.EmbyExNav
 import app.deference.embycl.ui.core.LocalHazeState
 import app.deference.embycl.ui.core.LocalKoasty
@@ -25,6 +26,8 @@ import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import com.deference.koasty.KoastyHostConfig
 import com.deference.koasty.KoastyProvider
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.koin.compose.koinInject
@@ -55,6 +58,7 @@ private fun EmbyExAppContent(
         }
     }
     ServerReconnectionEffect()
+    PluginEventsEffect()
 	val koastManager = LocalKoasty.current
 	val koastyHostConfig = KoastyHostConfig(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -86,9 +90,25 @@ private fun ServerReconnectionEffect(
         reconnection,
         lifecycle,
     ) {
-        val foreground = lifecycle.currentStateFlow
-            .map { state -> state.isAtLeast(Lifecycle.State.STARTED) }
-            .stateIn(scope = this)
-        reconnection.run(foreground = foreground)
+        reconnection.run(foreground = lifecycle.isStarted(scope = this))
     }
 }
+
+/** Listens to the active plugin account's events while the app is visible, as the reconnect loop runs. */
+@Composable
+private fun PluginEventsEffect(
+    listener: PluginEventListener = koinInject(),
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(
+        listener,
+        lifecycle,
+    ) {
+        listener.run(foreground = lifecycle.isStarted(scope = this))
+    }
+}
+
+/** Whether the app is visible: its window is at least started. */
+private suspend fun Lifecycle.isStarted(scope: CoroutineScope): StateFlow<Boolean> = currentStateFlow
+    .map { state -> state.isAtLeast(Lifecycle.State.STARTED) }
+    .stateIn(scope = scope)

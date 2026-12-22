@@ -8,6 +8,7 @@ import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginApprovalResult
 import app.deference.embycl.domain.model.plugin.PluginId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.koin.core.annotation.Single
 import kotlin.time.Duration
@@ -89,6 +90,8 @@ internal class NoPluginBackend : PluginBackend {
         account: AccountConnection.Plugin,
         layout: String,
     ): Unit = notInstalled()
+
+    override fun events(account: AccountConnection.Plugin): Flow<PluginAccountEvent> = flow { notInstalled() }
 
     private fun notInstalled(): Nothing = throw PluginCallException(failure = PluginFailure.NOT_INSTALLED)
 }

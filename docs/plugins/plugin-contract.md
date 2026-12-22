@@ -129,6 +129,8 @@ EmbyEx builds the up-next queue itself, from the season's episodes.
   - `startPosition` is a hint for servers that transcode. The stream's timeline must still begin at the item's start, because EmbyEx seeks to the position itself.
   - Without `PROGRESS`, EmbyEx doesn't report playback and keeps no progress of its own for the account.
 - **Events.** Call `notifyChanged(accountId)` when server content changes, and `notifyAccountInvalid(accountId)` when credentials stop working.
+  - EmbyEx listens while it is visible and one of your accounts is active, which keeps your service bound meanwhile. It registers again, after a growing delay, when your process restarts.
+  - It reloads at most once every 5 seconds, however often you call `notifyChanged`.
 
 ## Versioning
 

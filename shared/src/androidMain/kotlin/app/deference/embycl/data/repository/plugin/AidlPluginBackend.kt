@@ -27,6 +27,7 @@ import app.deference.embyex.plugin.sdk.request.SetHomeLayoutRequest
 import app.deference.embyex.plugin.sdk.request.UserStateRequest
 import app.deference.embyex.plugin.sdk.request.VerifyAccountRequest
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import org.koin.core.annotation.Single
 import kotlin.time.Duration
@@ -258,6 +259,18 @@ internal class AidlPluginBackend(
             layout = HomeLayout(value = layout),
         )
         client.setHomeLayout(request = request)
+    }
+
+    // A channel flow: the connection manager runs the call in a child coroutine, which may not emit into a plain flow.
+    override fun events(account: AccountConnection.Plugin): Flow<PluginAccountEvent> = channelFlow {
+        call(account = account) { client ->
+            client.events().collect { event ->
+                PluginModelMapper.accountEvent(
+                    event = event,
+                    accountId = account.accountId,
+                )?.let { send(element = it) }
+            }
+        }
     }
 
     /** A changed certificate wins over other problems, so the user sees the security warning first. */

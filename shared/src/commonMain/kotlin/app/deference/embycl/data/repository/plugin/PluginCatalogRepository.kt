@@ -53,13 +53,18 @@ internal class PluginCatalogRepository(
     private val environment: DownloadEnvironment,
     private val imageAccess: PluginImageAccessProvider,
 ) {
-    private val playbackChanges = MutableSharedFlow<Unit>(
+    private val changeSignals = MutableSharedFlow<Unit>(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
-    /** Signals when a playback stops, so Continue watching reloads, as Emby's does. */
-    val changes: Flow<Unit> = playbackChanges.asSharedFlow()
+    /** Signals when the account's content changes: after a playback stops, as Emby's does, or when the plugin says so. */
+    val changes: Flow<Unit> = changeSignals.asSharedFlow()
+
+    /** The plugin says the active account's content changed on its server. */
+    fun contentChanged() {
+        changeSignals.tryEmit(value = Unit)
+    }
 
     suspend fun serverInfo(account: AccountConnection.Plugin): ServerDetails = call(account = account) {
         val details = backend.details(id = account.pluginId)
@@ -310,7 +315,7 @@ internal class PluginCatalogRepository(
             playSessionId = request.stream.serverSessionId,
             mediaSourceId = request.stream.mediaSourceId,
         )
-        if (event == PlaybackEvent.Stopped) playbackChanges.tryEmit(value = Unit)
+        if (event == PlaybackEvent.Stopped) changeSignals.tryEmit(value = Unit)
     }
 
     /**

@@ -288,6 +288,12 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
        - `PluginImageAccessStore` keeps the access of the account checked last, in memory only. Sign-in and every reconnect check refresh it. A check that says the account must sign in again, or belongs to another server, empties it. It stays after sign-out until the app closes or another account is checked, and is only used for that same account.
        - Origins are `http(s)://host[:port]` with nothing after, at most 16, written with explicit ports. Image headers follow the stream header limits.
        - The plugin user picture replaces the empty one. Lock-screen artwork for plugin playback gets the image headers only when its origin is listed.
+     - Done: plugin events.
+       - `PluginEventListener` listens to the active plugin account's events while the app is visible, started from the app root next to the reconnect loop, with the same visibility signal. No dependency is added.
+       - `CHANGED` reloads Home, Libraries and Search through the catalogue's change signal, at most once every 5 seconds, so a plugin can't flood reloads. `ACCOUNT_INVALID` expires the account and empties its image access.
+       - When the plugin can't be reached, isn't approved any more, or dies, it listens again after 5 seconds, doubling up to 5 minutes. Listening that lasted a minute starts the delays over.
+       - The flow runs inside `PluginConnectionManager.withClient`, so the binding stays while listening and a dead process fails it at once. It is a `channelFlow`, because that call runs its block in a child coroutine.
+       - Step 6 is complete.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.

@@ -16,6 +16,7 @@ import app.deference.embycl.domain.model.StreamKind
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.plugin.PluginCapability
 import app.deference.embycl.domain.model.plugin.PluginId
+import app.deference.embyex.plugin.sdk.client.PluginEvent
 import app.deference.embyex.plugin.sdk.model.AccountInfo
 import app.deference.embyex.plugin.sdk.model.ArtworkRef
 import app.deference.embyex.plugin.sdk.model.HomeSection
@@ -191,6 +192,15 @@ internal object PluginModelMapper {
             playSessionId = PluginTrustPolicy.idOrNull(value = info.playSessionId),
             mediaSourceId = PluginTrustPolicy.idOrNull(value = info.mediaSourceId),
         )
+    }
+
+    /** The event when it is about [accountId]; events about the plugin's other accounts are dropped. */
+    fun accountEvent(
+        event: PluginEvent,
+        accountId: String,
+    ): PluginAccountEvent? = when (event) {
+        is PluginEvent.Changed -> PluginAccountEvent.CHANGED.takeIf { event.accountId == accountId }
+        is PluginEvent.AccountInvalid -> PluginAccountEvent.ACCOUNT_INVALID.takeIf { event.accountId == accountId }
     }
 
     fun playbackEvent(event: PlaybackEvent): SdkPlaybackEvent = when (event) {

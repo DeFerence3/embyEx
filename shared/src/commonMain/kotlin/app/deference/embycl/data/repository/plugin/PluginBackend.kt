@@ -111,4 +111,10 @@ internal interface PluginBackend {
         account: AccountConnection.Plugin,
         layout: String,
     )
+
+    /**
+     * The plugin's events about [account] while collected, which keeps the plugin bound. Doesn't complete; fails with
+     * [PluginCallException] when the plugin can't be reached or its process dies.
+     */
+    fun events(account: AccountConnection.Plugin): Flow<PluginAccountEvent>
 }
