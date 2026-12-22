@@ -44,6 +44,7 @@ import app.deference.embycl.ui.screens.home.HomeState
 import app.deference.embycl.ui.screens.home.HomeViewModel
 import app.deference.embycl.ui.screens.home.components.HomeLayout
 import app.deference.embycl.ui.screens.home.components.HomeSourceStatus
+import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.libraries.LibrariesAction
 import app.deference.embycl.ui.screens.libraries.LibrariesContent
 import app.deference.embycl.ui.screens.libraries.LibrariesState
@@ -84,7 +85,7 @@ fun EmbyShellContent(
 	if (sourceStatusOpen) {
 		HomeSourceStatus(
 			source = homeState.source,
-			serverName = homeState.serverName,
+			serverName = homeState.serverLabel(),
 			serverAddress = homeState.serverAddress,
 			layout = HomeLayout.from(configuration = LocalDeviceConfiguration.current),
 			onRefresh = { onHomeAction(HomeAction.Refresh) },
@@ -112,6 +113,8 @@ fun EmbyShellContent(
 		bottomBar = {
 			EmbyExBottomBar(
 				currentTab = tab,
+				accountName = state.accountName,
+				accountImageUrl = state.accountImageUrl,
 				onAction = { destination ->
 					onAction(ShellAction.SelectTab(destination))
 				},

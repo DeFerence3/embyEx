@@ -347,7 +347,10 @@ class RemoteEmbyRepository(
 	override fun userImageUrl(): String = buildUrl(
 		Session.serverUrl,
 		"/Users/${Session.userId}/Images/Primary",
-		mapOf("MaxWidth" to "160"),
+		mapOf(
+			"MaxWidth" to "160",
+			"Quality" to "90",
+		),
 	).toString()
 	
 	override fun streamUrl(item: EmbyItem): String {

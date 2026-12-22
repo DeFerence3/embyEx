@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import app.deference.coreui.DropDown
 import app.deference.coreui.DropDownItem
 import app.deference.embycl.BuildConfig
-import app.deference.embycl.core.session.Session
 import app.deference.embycl.domain.model.ServerInfo
 import app.deference.embycl.domain.model.update.AppUpdate
 import app.deference.embycl.domain.model.update.CurrentBuildRelease
@@ -57,13 +56,13 @@ import app.deference.embycl.ui.core.update.AppUpdateVM
 import app.deference.embycl.ui.screens.settings.components.CurrentBuildChangelogDialog
 import app.deference.embycl.ui.screens.settings.components.InfoHeader
 import app.deference.embycl.ui.screens.settings.components.InfoSection
-import app.deference.embycl.ui.screens.settings.components.SettingsAccount
 import app.deference.embycl.ui.screens.settings.components.SettingsAction
 import app.deference.embycl.ui.screens.settings.components.SettingsLinkCard
 import app.deference.embycl.ui.screens.settings.components.SettingsSection
 import app.deference.embycl.ui.screens.settings.components.UserCard
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsScreen
 import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.account_local_files
 import embyex.shared.generated.resources.app_name
 import embyex.shared.generated.resources.home_edit
 import embyex.shared.generated.resources.home_edit_hint
@@ -89,14 +88,12 @@ data object EmbySettingsScreen : Screen {
 		val updateVm = koinInject<AppUpdateVM>()
 		val updateState by updateVm.state.collectAsState()
 		val onUpdaterAction = updateVm::onAction
-		val account = remember { SettingsAccount.getFromSession() }
 		SettingsContent(
 			state = state,
-			account = account,
 			onRefresh = viewModel::refreshServerInfo,
 			onUpdaterAction = onUpdaterAction,
 			onBack = navigator::goBack,
-			onSignOut = Session::logout,
+			onSignOut = viewModel::signOut,
 			update = updateState.update,
 			onLoadChangelog = viewModel::loadCurrentBuildChangelog,
 			onEditHome = { navigator.goTo(HomeLayoutSettingsScreen) },
@@ -108,7 +105,6 @@ data object EmbySettingsScreen : Screen {
 fun SettingsContent(
 	state: SettingsState,
 	update: AppUpdate,
-	account: SettingsAccount,
 	onRefresh: () -> Unit,
 	onUpdaterAction: (AppUpdateAction) -> Unit,
 	onBack: () -> Unit,
@@ -132,10 +128,11 @@ fun SettingsContent(
 	if (showChangelog) {
 		CurrentBuildChangelogDialog(state, onLoadChangelog, openReleasePage) { showChangelog = false }
 	}
+	val serverName = state.account.serverName ?: stringResource(resource = Res.string.account_local_files)
 	var showSignOutConfirmation by rememberSaveable { mutableStateOf(false) }
 	if (showSignOutConfirmation) {
 		SignOutConfirmationDialog(
-			serverName = account.serverName,
+			serverName = serverName,
 			onConfirm = {
 				showSignOutConfirmation = false
 				onSignOut()
@@ -166,7 +163,7 @@ fun SettingsContent(
 					)
 				}
 				item {
-					UserCard(account, onSignout = { showSignOutConfirmation = showSignOutConfirmation.not() })
+					UserCard(state.account, onSignout = { showSignOutConfirmation = showSignOutConfirmation.not() })
 				}
 
 				item {
@@ -328,7 +325,7 @@ fun SettingsContent(
 						"Server information",
 						state.isLoading,
 						onRefresh,
-						serverDetails(state.serverDetails?.info),
+						serverDetails(info = state.serverDetails?.info, serverName = serverName),
 						state.error,
 					)
 				}
@@ -337,7 +334,7 @@ fun SettingsContent(
 						"Connection",
 						state.isLoading,
 						onRefresh,
-						connectionDetails(state.serverDetails?.info),
+						connectionDetails(info = state.serverDetails?.info, address = state.account.address),
 						state.error,
 					)
 				}
@@ -346,17 +343,26 @@ fun SettingsContent(
 	}
 }
 
-private fun serverDetails(info: ServerInfo?) = buildList {
-	add("Server name" to (info?.serverName?.takeIf { it.isNotBlank() } ?: Session.serverName))
+private fun serverDetails(
+	info: ServerInfo?,
+	serverName: String,
+) = buildList {
+	add("Server name" to (info?.serverName?.takeIf { it.isNotBlank() } ?: serverName))
 	addDetail("Version", info?.version)
 	addDetail("Operating system", info?.operatingSystem)
 	addDetail("Package", info?.packageName)
 	addDetail("Library monitoring supported", info?.supportsLibraryMonitor?.yesNo())
 }
 
-private fun connectionDetails(info: ServerInfo?) = buildList {
-	add("Server address" to Session.serverUrl)
-	add("Protocol" to if (Session.serverUrl.startsWith("https://", ignoreCase = true)) "HTTPS" else "HTTP")
+private fun connectionDetails(
+	info: ServerInfo?,
+	address: String,
+) = buildList {
+	// Only Emby accounts have an address.
+	if (address.isNotBlank()) {
+		add("Server address" to address)
+		add("Protocol" to if (address.startsWith("https://", ignoreCase = true)) "HTTPS" else "HTTP")
+	}
 	addDetail("Local addresses", info?.localAddresses.orEmpty().joinToString("\n"))
 	addDetail("Remote addresses", info?.remoteAddresses.orEmpty().joinToString("\n"))
 	addDetail("HTTP port", info?.httpPort?.toString())

@@ -234,6 +234,7 @@
     <string name="home_see_all_empty_body">Titles you add to this section show up here.</string>
     <!-- Bottom bar -->
     <string name="nav_account_label">Account and settings, %1$s</string>
+    <string name="account_local_files">Local files</string>
     <string name="media_kind_movie">Movie</string>
     <string name="media_kind_series">Series</string>
     <string name="media_kind_season">Season</string>

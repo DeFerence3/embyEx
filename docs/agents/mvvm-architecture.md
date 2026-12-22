@@ -80,6 +80,10 @@ Each screen has this set of files, matching existing screens such as `home` and 
   - Artwork is an `Artwork` value per `ArtworkKind` that gives a URL for a requested width, so screens keep their image sizes without knowing any server's URL scheme.
   - Stored formats don't change with the domain model: the data layer keeps its own storage models, so a model change never needs a Room migration on its own.
   - Features that exist only for one server, such as Emby sign-in, may keep that server's name and models.
+- **The active account.** Confirmed with the user on 2026-12-22:
+  - ViewModels and composables never read the global `Session` object. They read the active account through the `OfflineUiSession` port (account, signed-in state, local-files mode, address, sign out), which the rename-only commit renames to `AccountSession`. The app root injects it at the app boundary.
+  - Signing in makes the account active inside the repository: `AuthRepo.signIn` for Emby, `PluginRepository.signIn` for plugins. The ViewModel only reacts to success or failure, so sign-in results never reach the UI.
+  - The port exposes data, not labels: screens choose their own text, such as "Local files", from Compose resources.
 
 ## Data
 

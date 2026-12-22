@@ -4,10 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.deference.embycl.core.networking.DataState.Loading.onFailure
 import app.deference.embycl.core.networking.DataState.Loading.onSuccess
-import app.deference.embycl.core.session.Session
-import app.deference.embycl.core.utils.toUrl
 import app.deference.embycl.domain.model.EmbyUser
 import app.deference.embycl.domain.repository.AuthRepo
+import app.deference.embycl.domain.repository.OfflineUiSession
 import app.deference.embycl.domain.repository.ServerFinderRepo
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +19,7 @@ import org.koin.core.annotation.KoinViewModel
 class SignInViewModel(
 	private val authRepo: AuthRepo,
 	private val serverFinderRepo: ServerFinderRepo,
+	private val session: OfflineUiSession,
 ) : ViewModel() {
 	
 	private val _state = MutableStateFlow(SignInState())
@@ -54,7 +54,7 @@ class SignInViewModel(
 				it.copy(discovery = null, selectedUser = null, isManualSignIn = false, error = null, password = "")
 			}
 			
-			SignInAction.UseLocalFiles -> Session.browseLocalFiles()
+			SignInAction.UseLocalFiles -> session.browseLocalFiles()
 		}
 	}
 	
@@ -84,7 +84,7 @@ class SignInViewModel(
 		update { it.copy(isSearchingLocal = true) }
 		viewModelScope.launch {
 			val local = runCatching { serverFinderRepo.searchForLocallyRunningServers() }.getOrDefault(emptyList())
-			val saved = Session.getLastServerUrl()
+			val saved = session.lastServerAddress()
 			update { it.copy(discoveredServers = local, isSearchingLocal = false) }
 			if (local.size == 1) {
 				val target = local.firstOrNull()
@@ -113,10 +113,8 @@ class SignInViewModel(
 		if (_state.value.isBusy || _state.value.username.isBlank()) return
 		update { it.copy(isBusy = true, error = null) }
 		viewModelScope.launch {
-			authRepo.authenticate(discovery, _state.value.username, _state.value.password)
-				.onSuccess { result ->
-					val server = discovery.server
-					Session.login(result, server.host.toUrl(server.port, server.scheme), discovery.serverInfo.serverName, discovery.serverInfo.id)
+			authRepo.signIn(discovery, _state.value.username, _state.value.password)
+				.onSuccess {
 					update { it.copy(isBusy = false) }
 				}
 				.onFailure { fail(it) }
@@ -128,10 +126,8 @@ class SignInViewModel(
 		if (_state.value.isBusy) return
 		update { it.copy(selectedUser = user, isBusy = true, error = null) }
 		viewModelScope.launch {
-			authRepo.authenticate(discovery, user, password)
-				.onSuccess { result ->
-					val server = discovery.server
-					Session.login(result, server.host.toUrl(server.port, server.scheme), discovery.serverInfo.serverName, discovery.serverInfo.id)
+			authRepo.signIn(discovery, user, password)
+				.onSuccess {
 					update { it.copy(isBusy = false) }
 				}
 				.onFailure { fail(it) }

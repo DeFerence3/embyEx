@@ -1,14 +1,13 @@
 package app.deference.embycl.ui.screens.settings.components
 
-import app.deference.embycl.core.session.Session
-
+/** The active account as Settings shows it. */
 data class SettingsAccount(
-	val username: String,
-	val userId: String,
-	val serverName: String,
-	val serverUrl: String
-){
-	companion object {
-		fun getFromSession() = SettingsAccount(Session.user.name, Session.user.id, Session.serverName, Session.serverUrl)
-	}
-}
+	/** Null while browsing saved files without an account. */
+	val username: String? = null,
+	/** Null while browsing saved files without an account. */
+	val serverName: String? = null,
+	/** The Emby server address; blank for plugin accounts and saved files. */
+	val address: String = "",
+	/** Blank when there is no picture to show. */
+	val imageUrl: String = "",
+)

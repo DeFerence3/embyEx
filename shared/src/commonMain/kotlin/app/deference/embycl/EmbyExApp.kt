@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.deference.embycl.core.session.Session
+import app.deference.embycl.domain.repository.OfflineUiSession
 import app.deference.embycl.data.repository.download.OfflineReconnection
 import app.deference.embycl.ui.EmbyExNav
 import app.deference.embycl.ui.core.LocalHazeState
@@ -38,9 +38,12 @@ fun EmbyExApp(isLoggedIn: Boolean) {
 }
 
 @Composable
-private fun EmbyExAppContent(isLoggedIn: Boolean) {
-    val account by Session.offlineAccount.collectAsStateWithLifecycle()
-    val localFiles by Session.browseLocalFiles.collectAsStateWithLifecycle()
+private fun EmbyExAppContent(
+    isLoggedIn: Boolean,
+    session: OfflineUiSession = koinInject(),
+) {
+    val account by session.account.collectAsStateWithLifecycle()
+    val localFiles by session.localFiles.collectAsStateWithLifecycle()
 	val navigator = retain(account?.key, localFiles, isLoggedIn) {
 		val startDestination = if (localFiles || account != null || isLoggedIn) EmbyShellScreen else EmbySignInScreen
         Navigator(startDestination)

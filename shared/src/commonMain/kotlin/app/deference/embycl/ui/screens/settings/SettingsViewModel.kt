@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.deference.embycl.data.repository.ReleaseNotesRepository
 import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.ui.screens.settings.components.SettingsAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +17,25 @@ import org.koin.core.annotation.KoinViewModel
 class SettingsViewModel(
 	private val repository: EmbyRepository,
 	private val releaseNotesRepository: ReleaseNotesRepository,
+	private val session: OfflineUiSession,
 ) : ViewModel() {
-	private val _state = MutableStateFlow(SettingsState())
+	private val _state = MutableStateFlow(SettingsState(account = account()))
 	val state = _state.asStateFlow()
 
 	init { refreshServerInfo() }
+
+	fun signOut() = session.signOut()
+
+	private fun account(): SettingsAccount {
+		val local = session.browsingLocalFiles
+		val account = session.account.value?.takeUnless { local }
+		return SettingsAccount(
+			username = account?.userName,
+			serverName = account?.serverName,
+			address = if (local) "" else session.address(),
+			imageUrl = repository.userImageUrl(),
+		)
+	}
 
 	fun loadCurrentBuildChangelog() {
 		if (_state.value.isChangelogLoading || _state.value.changelog?.isSuccess == true) return

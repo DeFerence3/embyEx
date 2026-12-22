@@ -248,14 +248,15 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - Stored data keeps its format. Saved downloads still store Emby-shaped item JSON through a data-layer storage model, so existing downloads open unchanged and no Room migration is needed. The sync journal keeps the raw server user-data document; it is redesigned with plugin sync in checkpoint 6.
    - ViewModels and composables stop reading the global `Session` and use injected domain ports.
    - Wire types that only the data layer uses, such as `AuthenticateRequest` and `EmbyPlaybackReport`, move into the data layer. The Emby sign-in feature stays Emby-only, so its models (`EmbyServer`, `EmbyUser`, server discovery) keep their names.
-   - Last, a rename-only commit gives the domain and UI neutral names (`MediaItem`, `MediaRepository`, `PlaybackRequest`, `AccountConnection`, the details and player screens). Emby's data classes and the app name keep theirs.
+   - Last, a rename-only commit gives the domain and UI neutral names (`MediaItem`, `MediaRepository`, `PlaybackRequest`, `AccountConnection`, `AccountSession`, the details and player screens). Emby's data classes and the app name keep theirs.
    - Progress:
      - Done: Emby's wire types moved into the data layer, and `ServerInfo` became app-owned.
      - Done: app-owned catalogue models. `EmbyArtwork` (data layer) builds Emby's image URL for the asked width; `FixedArtwork` serves plugin and saved-file URLs. `ArtworkKind.SERIES_PRIMARY` exists only so saved downloads keep falling back to the series poster; screens ignore it.
      - `EmbyModelMapper` maps Emby's DTOs to the domain and back; the reverse direction is only for saved snapshots. The storage models `StoredDownloadSource`, `StoredDownloadSubtitle` and `StoredSyncJournal` reuse Emby's DTOs, so stored JSON is unchanged.
      - Labels for kinds are Compose resources (`media_kind_*`, `media_library_*`, `search_kind_*`, `media_stream_*`). Cards fall back to the library or item kind when there is no episode, season or year line.
      - `HiddenFromResumeStore` now stores positions in milliseconds. No plugin exists yet, so no stored lists are affected.
-     - Next: ViewModels and composables stop reading `Session`; then the rename commit.
+     - Done: ViewModels and composables stop reading `Session`. Confirmed with you on 2026-12-22: they read the active account through `OfflineUiSession` (renamed `AccountSession` in the rename commit), and `AuthRepo.signIn` makes an Emby account active, as `PluginRepository.signIn` does for plugins. `SettingsPreferences` and the platform entry points still read `Session`.
+     - Next: the rename-only commit.
 6. Playback and progress, Home layout routing, image client scoping, and plugin events.
    - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
 

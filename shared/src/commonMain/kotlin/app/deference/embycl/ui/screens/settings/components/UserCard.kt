@@ -26,6 +26,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.account_local_files
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun UserCard(
@@ -38,13 +41,13 @@ fun UserCard(
             Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Person, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                 AsyncImage(
-                    model = "${account.serverUrl}/Users/${account.userId}/Images/Primary?MaxWidth=160&Quality=90",
+                    model = account.imageUrl,
                     contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                 )
             }
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-				Text(account.username, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-				Text(account.serverName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+				Text(account.username ?: stringResource(resource = Res.string.account_local_files), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+				Text(account.serverName ?: stringResource(resource = Res.string.account_local_files), color = MaterialTheme.colorScheme.onSurfaceVariant)
 				Text("Signed in", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 			}
 

@@ -2,7 +2,6 @@ package app.deference.embycl.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.core.session.Session
 import app.deference.embycl.domain.model.EmbyHome
 import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.EmbyServer
@@ -43,7 +42,7 @@ class HomeViewModel(
 
 	private val _state = MutableStateFlow(
 		HomeState(
-			serverName = Session.serverName,
+			serverName = serverName(),
 			serverAddress = if (session.browsingLocalFiles) "" else session.address(),
 		),
 	)
@@ -176,7 +175,7 @@ class HomeViewModel(
 			_state.update { state ->
 				val base = state.copy(
 					isRefreshing = false,
-					serverName = Session.serverName,
+					serverName = serverName(),
 					serverAddress = if (local) "" else session.address(),
 				)
 				result.fold(
@@ -311,7 +310,9 @@ class HomeViewModel(
 	}
 
 	private fun signedOut(): Boolean =
-		!session.browsingLocalFiles && !Session.isLoggedInState.value && Session.offlineAccount.value != null
+		!session.browsingLocalFiles && !session.signedIn.value && session.account.value != null
+
+	private fun serverName(): String? = if (session.browsingLocalFiles) null else session.account.value?.serverName.orEmpty()
 
 	private fun sourceOf(
 		local: Boolean,

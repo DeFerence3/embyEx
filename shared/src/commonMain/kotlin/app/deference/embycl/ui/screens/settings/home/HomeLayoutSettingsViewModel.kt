@@ -2,7 +2,6 @@ package app.deference.embycl.ui.screens.settings.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.core.session.Session
 import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeLayoutSync
@@ -130,5 +129,5 @@ class HomeLayoutSettingsViewModel(
     }
 
     private fun canSaveToServer(): Boolean =
-        !session.browsingLocalFiles && session.connected.value && Session.isLoggedInState.value
+        !session.browsingLocalFiles && session.connected.value && session.signedIn.value
 }

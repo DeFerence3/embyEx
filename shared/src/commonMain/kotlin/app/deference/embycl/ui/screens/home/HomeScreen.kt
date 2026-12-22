@@ -26,6 +26,7 @@ import app.deference.embycl.ui.screens.downloads.components.DownloadSourceDialog
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuDropDown
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuSheet
 import app.deference.embycl.ui.screens.home.components.HomeFilmstrip
+import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.home.components.HomeFullStateView
 import app.deference.embycl.ui.screens.home.components.HomeLayout
 import app.deference.embycl.ui.screens.home.components.HomeServerPickerDialog
@@ -134,7 +135,7 @@ fun HomeContent(
 		homeMenuEntries(
 			card = card,
 			canChangeOnServer = state.canChangeOnServer,
-			serverName = state.serverName,
+			serverName = state.serverLabel(),
 			onToggleWatched = { onAction(HomeAction.ToggleWatched(itemId = card.id)) },
 			onToggleFavorite = { onAction(HomeAction.ToggleFavorite(itemId = card.id)) },
 			onOpenSeries = { onOpenSeries(card.seriesId.orEmpty(), card.seriesName.orEmpty()) },
@@ -164,7 +165,7 @@ fun HomeContent(
 				state.fullState != null -> item(key = "full-state") {
 					HomeFullStateView(
 						state = state.fullState,
-						serverName = state.serverName,
+						serverName = state.serverLabel(),
 						isReconnecting = state.isReconnecting,
 						onTryAgain = { onAction(HomeAction.Refresh) },
 						onReconnect = { onAction(HomeAction.Reconnect) },
@@ -175,7 +176,7 @@ fun HomeContent(
 					item(key = "status") {
 						HomeStatusCallout(
 							source = state.source,
-							serverName = state.serverName,
+							serverName = state.serverLabel(),
 							isReconnecting = state.isReconnecting,
 							onTryAgain = { onAction(HomeAction.Refresh) },
 							onReconnect = { onAction(HomeAction.Reconnect) },

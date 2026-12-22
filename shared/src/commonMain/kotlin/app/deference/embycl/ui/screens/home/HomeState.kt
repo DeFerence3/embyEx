@@ -12,7 +12,8 @@ data class HomeState(
     val content: HomeContentUi? = null,
     val fullState: HomeFullState? = null,
     val source: HomeSourceUi = HomeSourceUi.Connecting,
-    val serverName: String = "",
+    /** Null while browsing saved files without an account. */
+    val serverName: String? = null,
     val serverAddress: String = "",
     val isRefreshing: Boolean = false,
     val isReconnecting: Boolean = false,
