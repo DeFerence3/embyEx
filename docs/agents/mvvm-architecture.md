@@ -145,6 +145,12 @@ Domain decisions confirmed with the user:
   - Before the first check since the app started, `PluginImageAccessProvider` makes one check, and every image waits for it.
   - `MediaRepository.userImageUrl()` stays a one-shot read. Shell and Settings read it again when `AccountSession.connected` changes.
 - **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
+- **Platforms** (confirmed with the user on 2026-12-22): plugins will come to desktop and iOS too, so plugin screens, ViewModels and domain contracts live in commonMain and stay platform-neutral. Only the transport differs per platform: AIDL on Android today. There is no "plugins supported" flag: desktop and iOS show the same Plugins page, with an empty list until they get a host.
+- **Starting a plugin sign-in** (confirmed with the user on 2026-12-22):
+  - The ViewModel asks `PluginRepository.signInScreen(id)` for a `PluginSignInScreen`. Its `address` means something only to the platform: on Android it is the setup activity's flattened component name. It is returned only for a plugin that is trusted, installed, compatible and still signed with the pinned key.
+  - The ViewModel puts the screen in its state. The route opens it with `rememberPluginSignInLauncher` (an `expect` function), acknowledges, and sends back what the screen returned as an action. `PluginSignInOutcome` is a UI type, like the Activity result it comes from.
+  - On Android the launcher builds the intent and reads the result with the data layer's `PluginSetupIntents`, so `:pluginsdk` stays out of UI code.
+  - When an account is already active, the Plugins page asks first, because the plugin account replaces it and the old account needs a new sign-in.
 
 ## Sources
 

@@ -32,6 +32,13 @@ internal interface PluginBackend {
     /** Forgets the approval and drops any binding at once. */
     suspend fun revoke(id: PluginId)
 
+    /**
+     * Where the platform finds the sign-in screen of a plugin that is approved,
+     * installed, compatible and still signed with the approved certificate.
+     * Null otherwise. See [app.deference.embycl.domain.model.plugin.PluginSignInScreen.address].
+     */
+    suspend fun signInScreenAddress(id: PluginId): String?
+
     /** Asks the plugin whether [accountId] is signed in, and which server and user it belongs to. */
     suspend fun verifyAccount(
         id: PluginId,

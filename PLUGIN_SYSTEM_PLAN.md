@@ -9,8 +9,8 @@ Decisions you made:
 - **Plugin-owned sign-in.** EmbyEx launches a setup screen inside the plugin. Credentials never leave the plugin.
 - **Full parity.** Plugin accounts get everything an Emby account has, downloads and offline included.
 - **No reference plugin yet.** This plan builds the host side and the SDK only.
-- **Android only.** Desktop and iOS show no plugin features.
-- **Verification is Android-only for now.** The iOS and JVM source sets are left untouched and are not compiled or tested in this work. The iOS build already fails on `AppUpdater.ios.kt`, which predates this work.
+- **Android host first.** Plugins run on Android over AIDL. Their UI and contracts are shared, so desktop and iOS show the same screens with an empty plugin list until they get a host (updated with you on 2026-12-22).
+- **Verification is Android-only for now.** New `expect` declarations get iOS and JVM actuals, but those source sets are not compiled or tested in this work. The iOS build already fails on `AppUpdater.ios.kt`, which predates this work.
 
 Your in-progress work: `androidApp/src/main/aidl/app/deference/embcl/IPluginService.aidl` (the IDE template) and `aidl = true` in `androidApp/build.gradle.kts`. The plan moves AIDL into its own module (see Hurdle 1), so both are replaced there.
 
@@ -321,12 +321,13 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
 - `PluginCatalogRepository` applies the EmbyEx defaults from the table above whenever a capability is missing: local hidden-from-resume list, host-built up-next queue, next-season opener, and server info from `PluginInfo`. The local lists use DataStore keys scoped to the namespaced account, like `home_layout:`.
 
 ### 5. UI (commonMain, MVVM per AGENTS §8)
-- **`ui/screens/plugins/`:** `PluginsScreen` (route), `PluginsScreenContent`, `PluginsViewModel`, `PluginsState`, `PluginsAction`, plus `components/PluginRow.kt` and `components/ApprovePluginDialog.kt`.
+- **`ui/screens/plugins/`:** `PluginsRoute`, `PluginsScreenContent`, `PluginsViewModel`, `PluginsState`, `PluginsAction`, and `PluginsScreen`, the key used outside Settings. Components: `PluginCard`, `ApprovePluginDialog`, `RemoveTrustDialog`, `AccountSwitchDialog` and `PluginsNoticeCard`.
   - The approve dialog shows the package name and certificate fingerprint.
   - There are explicit states for no plugins, needs approval, incompatible, signature changed and unavailable.
-- **Settings entry:** `navigator.goTo(PluginsScreen)`, behind `internal expect val pluginsSupported: Boolean`, following `PlatformSettings.kt`.
-- **Sign-in:** "Sign in with a plugin" lists approved plugins. Actions are `SignInAction.SignInWithPlugin(id)` and `PluginSetupFinished(result)`.
-  - `expect fun rememberPluginSetupLauncher()` follows `rememberDownloadPermissionRequest`. Its Android actual uses `rememberLauncherForActivityResult` with an explicit intent to the plugin's setup Activity.
+- **Platforms** (confirmed with you on 2026-12-22): plugin UI and contracts are shared on every platform, because desktop and iOS plugin hosts are planned. No `pluginsSupported` flag: desktop and iOS show the same Plugins page with an empty list. Builds and tests stay Android-only for now.
+- **Sign-in** (confirmed with you on 2026-12-22): trusted plugins get "Sign in" on the Plugins page, and the sign-in screen gets "Sign in with a plugin", which opens the same page.
+  - The ViewModel gets a `PluginSignInScreen` from `PluginRepository.signInScreen(id)`; the route opens it with `rememberPluginSignInLauncher` (`expect`/`actual`; Android uses `rememberLauncherForActivityResult` with an explicit intent) and sends the result back as an action.
+  - With an account already active, the page asks first, since the plugin account replaces it.
 - **Capability-gated actions:** menu entries such as hide-from-resume or download are hidden when the active plugin lacks the capability.
 - **Errors:** plugin missing, updating, or needs re-auth, each with Retry and "Open plugin". All strings go in `composeResources`.
 

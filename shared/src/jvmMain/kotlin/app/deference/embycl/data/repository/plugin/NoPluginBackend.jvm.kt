@@ -25,6 +25,8 @@ internal class NoPluginBackend : PluginBackend {
 
     override suspend fun revoke(id: PluginId) = Unit
 
+    override suspend fun signInScreenAddress(id: PluginId): String? = null
+
     override suspend fun verifyAccount(
         id: PluginId,
         accountId: String,

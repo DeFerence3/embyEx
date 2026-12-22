@@ -85,6 +85,12 @@ internal class AidlPluginBackend(
         connections.disconnect(id = id)
     }
 
+    override suspend fun signInScreenAddress(id: PluginId): String? = try {
+        connections.verified(id = id).setupActivity?.flattenToString()
+    } catch (_: PluginUnavailableException) {
+        null
+    }
+
     override suspend fun verifyAccount(
         id: PluginId,
         accountId: String,

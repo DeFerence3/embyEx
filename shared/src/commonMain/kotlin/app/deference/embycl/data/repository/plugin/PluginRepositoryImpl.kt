@@ -4,6 +4,7 @@ import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginApprovalResult
 import app.deference.embycl.domain.model.plugin.PluginId
 import app.deference.embycl.domain.model.plugin.PluginSignInResult
+import app.deference.embycl.domain.model.plugin.PluginSignInScreen
 import app.deference.embycl.domain.repository.PluginRepository
 import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.Single
@@ -29,6 +30,14 @@ internal class PluginRepositoryImpl(
         backend.revoke(id = id)
         if (session.activePlugin() == id) session.signOut()
     }
+
+    override suspend fun signInScreen(id: PluginId): PluginSignInScreen? =
+        backend.signInScreenAddress(id = id)?.let { address ->
+            PluginSignInScreen(
+                pluginId = id,
+                address = address,
+            )
+        }
 
     override suspend fun signIn(
         id: PluginId,

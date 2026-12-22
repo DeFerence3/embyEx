@@ -5,13 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,11 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.ui.core.LocalKoasty
+import app.deference.embycl.ui.core.components.InfoHeader
 
 @Composable
 fun InfoSection(
@@ -75,28 +70,6 @@ fun SettingsSection(
 	}
 }
 
-@Composable
-fun InfoHeader(
-	title: String,
-	modifier: Modifier = Modifier,
-	isLoading: Boolean = false,
-	onRefresh: (() -> Unit)?
-) {
-	Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-		Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-		onRefresh?.let{
-			if (isLoading) {
-				CircularProgressIndicator(
-					Modifier
-						.padding(12.dp)
-						.size(24.dp), strokeWidth = 2.dp
-				)
-			} else {
-				IconButton(onClick = it) { Icon(Icons.Outlined.Refresh, "Refresh $title") }
-			}
-		}
-	}
-}
 
 @Composable
 fun SettingsCard(

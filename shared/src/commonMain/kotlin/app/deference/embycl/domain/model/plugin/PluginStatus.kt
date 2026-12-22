@@ -2,6 +2,16 @@ package app.deference.embycl.domain.model.plugin
 
 /** Whether EmbyEx may use a plugin. Only [Approved] plugins are ever bound. */
 sealed interface PluginStatus {
+    /**
+     * Whether the user should look at the plugin: it waits for its first approval,
+     * or its signing key changed since it was approved.
+     */
+    val needsReview: Boolean
+        get() = when (this) {
+            NeedsApproval, SignatureChanged -> true
+            Approved, NotInstalled, is Incompatible -> false
+        }
+
     /** Installed and compatible, but the user has not approved it yet. */
     data object NeedsApproval : PluginStatus
 

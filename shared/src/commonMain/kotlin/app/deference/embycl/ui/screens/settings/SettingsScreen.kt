@@ -54,7 +54,7 @@ import app.deference.embycl.ui.core.components.SignOutConfirmationDialog
 import app.deference.embycl.ui.core.update.AppUpdateAction
 import app.deference.embycl.ui.core.update.AppUpdateVM
 import app.deference.embycl.ui.screens.settings.components.CurrentBuildChangelogDialog
-import app.deference.embycl.ui.screens.settings.components.InfoHeader
+import app.deference.embycl.ui.core.components.InfoHeader
 import app.deference.embycl.ui.screens.settings.components.InfoSection
 import app.deference.embycl.ui.screens.settings.components.SettingsAction
 import app.deference.embycl.ui.screens.settings.components.SettingsLinkCard

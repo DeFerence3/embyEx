@@ -108,7 +108,13 @@ internal class PluginConnectionManager(
         connection.close()
     }
 
-    private suspend fun verified(id: PluginId): InstalledPlugin {
+    /**
+     * The installed plugin, after checking that it is approved, compatible and
+     * still signed with the approved certificate.
+     *
+     * @throws PluginUnavailableException when any check fails.
+     */
+    suspend fun verified(id: PluginId): InstalledPlugin {
         val approval = trust.approvals.first()[id]
             ?: throw PluginUnavailableException(reason = PluginUnavailableReason.NOT_APPROVED)
         val plugin = discovery.find(id = id)

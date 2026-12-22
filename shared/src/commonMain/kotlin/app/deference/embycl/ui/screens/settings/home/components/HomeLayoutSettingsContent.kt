@@ -44,7 +44,7 @@ import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.components.DetailTopBar
 import app.deference.embycl.ui.core.components.ExpressiveLoading
 import app.deference.embycl.ui.core.focusRing
-import app.deference.embycl.ui.screens.settings.components.InfoHeader
+import app.deference.embycl.ui.core.components.InfoHeader
 import app.deference.embycl.ui.screens.settings.components.calculateShape
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsAction
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsState
