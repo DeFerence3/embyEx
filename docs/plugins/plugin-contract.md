@@ -13,6 +13,17 @@ The contract lives in the `:pluginsdk` module. Plugin authors use only its Kotli
 
 The AIDL interfaces and `*Parcel` classes in `app.deference.embyex.plugin.service`, `.callback`, `.request`, `.model` and `.enums` are the wire format. The SDK converts them for you; don't use them directly.
 
+## Documentation
+
+This page is the overview. The details are in:
+
+| Page | What it covers |
+|---|---|
+| [getting-started.md](getting-started.md) | Building a first plugin, step by step, and troubleshooting |
+| [api-reference.md](api-reference.md) | Every AIDL method: when EmbyEx calls it, its request and answer, and an example |
+| [api-types.md](api-types.md) | Every result, request, enum and error code, with EmbyEx's limits |
+| [example-plugin.md](example-plugin.md) | A complete plugin for a fictional server |
+
 ## Declaring a plugin
 
 ```xml

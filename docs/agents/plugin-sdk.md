@@ -148,7 +148,13 @@ The SDK enforces only the contract's structure. EmbyEx owns trust decisions.
 5. In `MediaPluginService`, add a `protected open suspend fun` that throws `UNSUPPORTED`, plus its binder override.
 6. Add a `PluginCapability` on both layers, and the `MediaPluginClient` function.
 7. After release, bump `PluginContract.API_VERSION`.
-8. Update `docs/plugins/plugin-contract.md`, then run the checks in [aidl-contract.md](aidl-contract.md).
+8. Update the plugin docs in `docs/plugins/`, then run the checks in [aidl-contract.md](aidl-contract.md):
+   - `plugin-contract.md`, the overview;
+   - `api-reference.md`: the method index and a section for the method;
+   - `api-types.md`: new fields, types and enum values;
+   - `getting-started.md` and `example-plugin.md`, when the change affects them. Their code must still compile against the SDK.
+
+   These pages are for third-party developers who build a plugin for their own server, and they stay in `docs/plugins/` beside `plugin-contract.md` (confirmed with the user on 2026-12-22).
 
 ## Dependencies
 
