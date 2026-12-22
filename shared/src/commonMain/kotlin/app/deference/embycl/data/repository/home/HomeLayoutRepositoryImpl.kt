@@ -19,20 +19,19 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.nullable
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import org.koin.core.annotation.Single
 
+/**
+ * The Home layout of the signed-in account. This device's copy is what Home shows; when the account's server keeps
+ * one, it mirrors it through [HomeLayoutRemote]. Changes not yet sent win over the server's copy, otherwise the
+ * server's wins.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Single(binds = [HomeLayoutRepository::class])
 internal class HomeLayoutRepositoryImpl(
     private val remote: HomeLayoutRemote,
 ) : HomeLayoutRepository {
 
-    private val json = Json { ignoreUnknownKeys = true }
-    private val mapSerializer = MapSerializer(String.serializer(), String.serializer().nullable)
     private val mutex = Mutex()
     private val _sync = MutableStateFlow(HomeLayoutSync.Saved)
     override val sync: StateFlow<HomeLayoutSync> = _sync.asStateFlow()
@@ -47,10 +46,13 @@ internal class HomeLayoutRepositoryImpl(
     override val layout: Flow<HomeLayoutPrefs> = accountKey.flatMapLatest { account ->
         channelFlow {
             if (account != LOCAL_ACCOUNT) {
-                launch { Session.isConnected.filter { it }.collect { synchronize(account = account) } }
+                launch {
+                    showStoredState(account = account)
+                    Session.isConnected.filter { it }.collect { synchronize(account = account) }
+                }
             }
             Session.preferences.observeString(key = storeKey(account = account)).collect { stored ->
-                send(element = stored?.let(::decodeStored) ?: HomeLayoutPrefs())
+                send(element = stored?.let { HomeLayoutCodec.decodeFromString(value = it) } ?: HomeLayoutPrefs())
             }
         }
     }.distinctUntilChanged()
@@ -77,8 +79,17 @@ internal class HomeLayoutRepositoryImpl(
 
     override suspend fun reset() = update { HomeLayoutPrefs() }
 
+    /** Before [account] reaches its server: kept on this device only, waiting to be sent, or saved. */
+    private suspend fun showStoredState(account: String) {
+        mutex.withLock {
+            if (!hasRemote()) return
+            _sync.value = if (isPending(account = account)) HomeLayoutSync.LocalOnly else HomeLayoutSync.Saved
+        }
+    }
+
     private suspend fun synchronize(account: String) {
         mutex.withLock {
+            if (!hasRemote()) return
             if (isPending(account = account)) {
                 push(
                     account = account,
@@ -107,6 +118,8 @@ internal class HomeLayoutRepositoryImpl(
         account: String,
         layout: HomeLayoutPrefs,
     ) {
+        // Without a server copy the change stays pending, so a plugin that adds sync later receives it first.
+        if (!hasRemote()) return
         if (!online()) {
             _sync.value = HomeLayoutSync.LocalOnly
             return
@@ -126,10 +139,30 @@ internal class HomeLayoutRepositoryImpl(
         }
     }
 
+    /**
+     * Whether the active account's server keeps a layout. When it doesn't, the layout is [HomeLayoutSync.DeviceOnly];
+     * when that can't be known now, [HomeLayoutSync.LocalOnly] until the next try.
+     */
+    private suspend fun hasRemote(): Boolean {
+        val supported = try {
+            remote.isSupported()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            _sync.value = HomeLayoutSync.LocalOnly
+            return false
+        }
+        if (!supported) _sync.value = HomeLayoutSync.DeviceOnly
+        return supported
+    }
+
     private suspend fun fetch(): HomeLayoutPrefs? = if (online()) remote.fetch() else null
 
     private suspend fun read(account: String): HomeLayoutPrefs =
-        Session.preferences.observeString(key = storeKey(account = account)).first()?.let(::decodeStored) ?: HomeLayoutPrefs()
+        Session.preferences.observeString(key = storeKey(account = account))
+            .first()
+            ?.let { HomeLayoutCodec.decodeFromString(value = it) }
+            ?: HomeLayoutPrefs()
 
     private suspend fun write(
         account: String,
@@ -137,14 +170,8 @@ internal class HomeLayoutRepositoryImpl(
     ) {
         Session.preferences.setString(
             key = storeKey(account = account),
-            value = json.encodeToString(mapSerializer, HomeLayoutCodec.encode(layout = layout)),
+            value = HomeLayoutCodec.encodeToString(layout = layout),
         )
-    }
-
-    private fun decodeStored(stored: String): HomeLayoutPrefs? = try {
-        HomeLayoutCodec.decode(values = json.decodeFromString(mapSerializer, stored))
-    } catch (exception: IllegalArgumentException) {
-        null
     }
 
     private suspend fun isPending(account: String): Boolean =

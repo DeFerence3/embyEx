@@ -7,6 +7,6 @@ enum class HomeLayoutSync {
     /** Saved on this device only for now; it is sent to the server when the account can reach it. */
     LocalOnly,
 
-    /** Saved on this device only, with no server to sync to, as in Local files mode. */
+    /** Saved on this device only, with no server copy: in Local files mode, or for an account whose server keeps none. */
     DeviceOnly,
 }

@@ -31,6 +31,9 @@ internal object PluginTrustPolicy {
     const val MAX_HEADER_NAME_LENGTH = 128
     const val MAX_HEADER_VALUE_LENGTH = 4_096
 
+    /** EmbyEx's own Home layout string, kept by the server: room for every library's section with the longest ids. */
+    const val MAX_HOME_LAYOUT_LENGTH = 65_536
+
     fun isStorableId(value: String): Boolean =
         value.isNotBlank() && value.length <= MAX_ID_LENGTH && value.none { it.isISOControl() }
 
@@ -56,6 +59,8 @@ internal object PluginTrustPolicy {
 
     /** The SDK already allows only http(s) URLs without whitespace; this bounds their length. */
     fun urlOrNull(value: String?): String? = value?.takeIf { it.length <= MAX_URL_LENGTH }
+
+    fun homeLayoutOrNull(value: String): String? = value.takeIf { it.length <= MAX_HOME_LAYOUT_LENGTH }
 
     /**
      * At most [MAX_HEADERS] headers, the first of each name kept. A header with a name that isn't an HTTP token,

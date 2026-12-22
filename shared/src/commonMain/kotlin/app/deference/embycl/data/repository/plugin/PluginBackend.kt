@@ -102,4 +102,13 @@ internal interface PluginBackend {
         playSessionId: String?,
         mediaSourceId: String?,
     )
+
+    /** The layout string the account's server keeps for EmbyEx, or null when it has none. Only for `HOME_LAYOUT_SYNC`. */
+    suspend fun homeLayout(account: AccountConnection.Plugin): String?
+
+    /** Replaces the layout string the account's server keeps for EmbyEx. Only for `HOME_LAYOUT_SYNC`. */
+    suspend fun setHomeLayout(
+        account: AccountConnection.Plugin,
+        layout: String,
+    )
 }

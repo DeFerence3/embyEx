@@ -12,10 +12,13 @@ import io.ktor.client.request.setBody
 import org.koin.core.annotation.Single
 
 /** Keeps the Home layout in the Emby user's DisplayPreferences for EmbyEx. */
-@Single(binds = [HomeLayoutRemote::class])
+// Bound to itself only: `HomeLayoutRouter` is the app's `HomeLayoutRemote`.
+@Single(binds = [EmbyHomeLayoutRemote::class])
 internal class EmbyHomeLayoutRemote(
     private val httpClient: HttpClient,
 ) : HomeLayoutRemote {
+
+    override suspend fun isSupported(): Boolean = true
 
     override suspend fun fetch(): HomeLayoutPrefs? {
         val stored = safeApiCall {

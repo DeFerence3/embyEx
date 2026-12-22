@@ -60,7 +60,7 @@ class HomeLayoutSettingsViewModel(
                     cardSize = resolved.cardSize,
                     rows = resolved.toLayoutRows(libraries = libraries),
                     sync = when {
-                        session.browsingLocalFiles -> HomeLayoutSync.DeviceOnly
+                        session.browsingLocalFiles || sync == HomeLayoutSync.DeviceOnly -> HomeLayoutSync.DeviceOnly
                         canSave -> sync
                         else -> HomeLayoutSync.LocalOnly
                     },

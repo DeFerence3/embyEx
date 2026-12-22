@@ -272,6 +272,14 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
        - Without `PROGRESS`, nothing is reported. With it, reports carry the plugin's play session and media source, and a stop reloads Continue watching as for Emby.
        - `PluginTrustPolicy` keeps at most 16 stream headers with HTTP-token names and one-line values up to 4,096 characters.
        - Security fix in `:player`: the media session fetched lock-screen artwork with the stream's headers. Artwork now has its own headers, so a plugin's stream ticket never reaches an artwork host. Emby still sends its token to its own artwork.
+     - Done: Home layout routing.
+       - `HomeLayoutRouter` sends the layout to Emby or the plugin, as `CatalogRouter` does for the catalogue. A plugin with `HOME_LAYOUT_SYNC` keeps `HomeLayoutCodec.encodeToString`'s string, the same JSON this device stores.
+       - Without the capability, the layout stays on this device and Settings says "Saved on this device", even offline. Changes stay pending, so a plugin update that adds sync uploads them first, as the conflict rule above says.
+       - When the plugin can't be reached, Settings says "Saved on this device · syncs when it can", and EmbyEx tries again at the next reconnect.
+       - The status now follows the account on a switch, instead of keeping the previous account's.
+       - A layout from a plugin is at most 65,536 characters. One EmbyEx can't read counts as none, and the next change replaces it.
+       - "Expire the account when the plugin says sign in again" moved from `PluginCatalogRepository` into `expiringWhenSignInRequired`, shared with the layout remote.
+       - The plugin contract now states the stream header limits from playback and progress, which it had left at "no line breaks".
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.

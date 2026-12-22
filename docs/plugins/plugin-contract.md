@@ -91,7 +91,7 @@ EmbyEx never receives passwords or long-lived tokens. For playback, downloads an
 
 | Missing | EmbyEx |
 |---|---|
-| `HOME_LAYOUT_SYNC` | Saves the Home layout on the device, per account |
+| `HOME_LAYOUT_SYNC` | Saves the Home layout on the device, per account, and Settings says so. If a plugin update adds the capability, changes made in the meantime are sent to the server first. |
 | `HIDE_FROM_RESUME` | Keeps a hidden-items list on the device |
 | `SERVER_INFO` | Builds the screen from `PluginInfo` and `AccountInfo` |
 | Others | Hides the action |
@@ -115,8 +115,9 @@ EmbyEx builds the up-next queue itself, from the season's episodes.
 - **What EmbyEx accepts.**
   - Ids and names must not be blank and must not contain control characters.
   - URLs must be absolute `http` or `https`, with no spaces.
-  - Header names and values must not contain line breaks.
-  - In lists, EmbyEx drops entries that break these rules and keeps the rest. A single result that breaks them (an item, a ticket, playback info) fails the call.
+  - Header names must be HTTP tokens (RFC 9110), and values one line of at most 4,096 characters. EmbyEx keeps at most 16 headers per stream, the first of each name.
+  - A Home layout is at most 65,536 characters.
+  - In lists, EmbyEx drops entries that break these rules and keeps the rest. A single result that breaks them (an item, a ticket, playback info, a Home layout) fails the call.
 - **Playback.** EmbyEx calls `resolvePlayback` each time an item starts playing, including the next episode, and never reuses a ticket.
   - `startPosition` is a hint for servers that transcode. The stream's timeline must still begin at the item's start, because EmbyEx seeks to the position itself.
   - Without `PROGRESS`, EmbyEx doesn't report playback and keeps no progress of its own for the account.

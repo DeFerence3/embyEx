@@ -83,5 +83,12 @@ internal class NoPluginBackend : PluginBackend {
         mediaSourceId: String?,
     ): Unit = notInstalled()
 
+    override suspend fun homeLayout(account: AccountConnection.Plugin): String? = notInstalled()
+
+    override suspend fun setHomeLayout(
+        account: AccountConnection.Plugin,
+        layout: String,
+    ): Unit = notInstalled()
+
     private fun notInstalled(): Nothing = throw PluginCallException(failure = PluginFailure.NOT_INSTALLED)
 }

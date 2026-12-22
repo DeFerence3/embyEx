@@ -490,16 +490,13 @@ internal class PluginCatalogRepository(
         }
     }
 
-    /** Expires the account when the plugin says it must sign in again, then rethrows. */
     private suspend fun <T> call(
         account: AccountConnection.Plugin,
         block: suspend () -> T,
-    ): T = try {
-        block()
-    } catch (exception: PluginCallException) {
-        if (exception.failure == PluginFailure.SIGN_IN_REQUIRED) session.expire(connection = account)
-        throw exception
-    }
+    ): T = session.expiringWhenSignInRequired(
+        account = account,
+        block = block,
+    )
 
     private fun AccountConnection.Plugin.key() = OfflineAccountKey(
         serverId = serverId,

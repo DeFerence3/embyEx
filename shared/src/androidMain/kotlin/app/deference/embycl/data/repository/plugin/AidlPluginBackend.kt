@@ -13,7 +13,9 @@ import app.deference.embyex.plugin.sdk.ErrorCode
 import app.deference.embyex.plugin.sdk.PluginException
 import app.deference.embyex.plugin.sdk.client.MediaPluginClient
 import app.deference.embyex.plugin.sdk.model.AccountState
+import app.deference.embyex.plugin.sdk.model.HomeLayout
 import app.deference.embyex.plugin.sdk.request.ChildrenRequest
+import app.deference.embyex.plugin.sdk.request.HomeLayoutRequest
 import app.deference.embyex.plugin.sdk.request.ItemRequest
 import app.deference.embyex.plugin.sdk.request.LibrariesRequest
 import app.deference.embyex.plugin.sdk.request.PlaybackReportRequest
@@ -21,6 +23,7 @@ import app.deference.embyex.plugin.sdk.request.PlaybackRequest
 import app.deference.embyex.plugin.sdk.request.SearchRequest
 import app.deference.embyex.plugin.sdk.request.SectionRequest
 import app.deference.embyex.plugin.sdk.request.ServerInfoRequest
+import app.deference.embyex.plugin.sdk.request.SetHomeLayoutRequest
 import app.deference.embyex.plugin.sdk.request.UserStateRequest
 import app.deference.embyex.plugin.sdk.request.VerifyAccountRequest
 import kotlinx.coroutines.flow.Flow
@@ -239,6 +242,22 @@ internal class AidlPluginBackend(
             mediaSourceId = mediaSourceId,
         )
         client.reportPlayback(request = request)
+    }
+
+    override suspend fun homeLayout(account: AccountConnection.Plugin): String? = call(account = account) { client ->
+        val layout = client.getHomeLayout(request = HomeLayoutRequest(accountId = account.accountId)) ?: return@call null
+        PluginTrustPolicy.homeLayoutOrNull(value = layout.value) ?: throw PluginCallException(failure = PluginFailure.UNAVAILABLE)
+    }
+
+    override suspend fun setHomeLayout(
+        account: AccountConnection.Plugin,
+        layout: String,
+    ) = call(account = account) { client ->
+        val request = SetHomeLayoutRequest(
+            accountId = account.accountId,
+            layout = HomeLayout(value = layout),
+        )
+        client.setHomeLayout(request = request)
     }
 
     /** A changed certificate wins over other problems, so the user sees the security warning first. */

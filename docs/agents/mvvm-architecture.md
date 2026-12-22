@@ -135,6 +135,9 @@ Domain decisions confirmed with the user:
   - The resume point goes to the plugin as `startPosition`, a hint: the player seeks to it itself.
   - Stream headers go only to the stream. Artwork headers travel separately (`PlaybackItem.artworkHeaders`, `PlayerSource.artworkHeaders`), because a plugin's artwork can be on another host.
   - Without `PROGRESS`, progress isn't reported and nothing is kept locally, as the plan's feature table says.
+- **Home layout:** `HomeLayoutRouter : HomeLayoutRemote` routes beneath `HomeLayoutRepositoryImpl`, which keeps this device's copy, the pending flag and conflict handling for every account.
+  - A plugin with `HOME_LAYOUT_SYNC` stores `HomeLayoutCodec.encodeToString`'s string, the format of this device's copy.
+  - Without it, `HomeLayoutRemote.isSupported` is false and the repository reports `HomeLayoutSync.DeviceOnly`. The ViewModel shows that even offline, because the capability comes from the plugin, not its server.
 - **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
 
 ## Sources
