@@ -393,7 +393,7 @@ Manual checks on Android:
   - Download, pause, resume, offline playback, and sync after reconnecting.
   - Local-files mode.
   - Home layout sync: an Emby account still shows "Saved to your account". After you change the layout offline, it shows "Saved on this device · syncs when it can" and uploads after reconnecting.
-- **Plugin host with no plugin installed:** Settings → Plugins shows the empty state, sign-in shows no plugin entries, and desktop/iOS show no plugin UI.
+- **Plugin host with no plugin installed:** Settings → Plugins shows the empty state, the sign-in screen's "Sign in with a plugin" opens the same empty page, and desktop and iOS show the same empty page.
 - **End-to-end plugin flows are not verifiable** until a plugin exists. No new tests will be written unless you ask (AGENTS §2). The first plugin you build is the real acceptance test of the contract.
 
 ## Out of scope / follow-ups

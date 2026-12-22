@@ -304,6 +304,7 @@
     <string name="settings_changelog_close">Close</string>
     <!-- Plugins -->
     <string name="plugins_title">Plugins</string>
+    <string name="signin_with_plugin">Sign in with a plugin</string>
     <string name="plugins_group_review">Waiting for review</string>
     <string name="plugins_group_trusted">Trusted</string>
     <string name="plugins_group_not_installed">Not installed</string>
