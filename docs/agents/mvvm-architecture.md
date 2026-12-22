@@ -138,6 +138,11 @@ Domain decisions confirmed with the user:
 - **Home layout:** `HomeLayoutRouter : HomeLayoutRemote` routes beneath `HomeLayoutRepositoryImpl`, which keeps this device's copy, the pending flag and conflict handling for every account.
   - A plugin with `HOME_LAYOUT_SYNC` stores `HomeLayoutCodec.encodeToString`'s string, the format of this device's copy.
   - Without it, `HomeLayoutRemote.isSupported` is false and the repository reports `HomeLayoutSync.DeviceOnly`. The ViewModel shows that even offline, because the capability comes from the plugin, not its server.
+- **Images** (confirmed with the user on 2026-12-22):
+  - `ImageRequestAuthorizer` in `core/networking` decides each image request's headers by the active `AccountConnection`, on every redirect hop. The Emby token and host rewrite apply only while no plugin account is active.
+  - A plugin account's `imageHeaders` go only to its `imageOrigins`. They live in memory only, in `PluginImageAccessStore`, and are refreshed by every account check.
+  - Before the first check since the app started, `PluginImageAccessProvider` makes one check, and every image waits for it.
+  - `MediaRepository.userImageUrl()` stays a one-shot read. Shell and Settings read it again when `AccountSession.connected` changes.
 - **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
 
 ## Sources

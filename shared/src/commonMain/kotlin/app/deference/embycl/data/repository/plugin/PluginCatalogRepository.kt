@@ -51,6 +51,7 @@ internal class PluginCatalogRepository(
     private val hiddenFromResume: HiddenFromResumeStore,
     private val session: AccountSession,
     private val environment: DownloadEnvironment,
+    private val imageAccess: PluginImageAccessProvider,
 ) {
     private val playbackChanges = MutableSharedFlow<Unit>(
         replay = 1,
@@ -256,7 +257,10 @@ internal class PluginCatalogRepository(
         } else {
             null
         }
-        val items = (season + listOfNotNull(opener)).map { it.toPlaybackItem(artworkHeaders = emptyMap()) }
+        val images = imageAccess.access(account = account)
+        val items = (season + listOfNotNull(opener)).map { entry ->
+            entry.toPlaybackItem(artworkHeaders = { url -> images.headersFor(address = url) })
+        }
         val selectedIndex = items.indexOfFirst { it.id == item.id }
         requireActive(account = account)
         PlaybackRequest(

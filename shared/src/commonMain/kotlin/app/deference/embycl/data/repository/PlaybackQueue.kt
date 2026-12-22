@@ -15,16 +15,19 @@ internal fun seasonQueue(
     siblings: List<MediaItem>,
 ): List<MediaItem> = if (siblings.any { it.id == item.id }) siblings.sortedWith(comparator = EPISODE_ORDER) else listOf(item)
 
-/** A queue entry for this item. [artworkHeaders] go with its artwork address; they can hold credentials. */
-internal fun MediaItem.toPlaybackItem(artworkHeaders: Map<String, String>): PlaybackItem = PlaybackItem(
-    id = id,
-    title = name,
-    positionMs = userData?.playbackPosition?.inWholeMilliseconds ?: 0L,
-    container = container,
-    artworkUrl = artwork[ArtworkKind.BACKDROP]?.url(maxWidth = 1280)
-        ?: artwork[ArtworkKind.PRIMARY]?.url(maxWidth = 1280),
-    artworkHeaders = artworkHeaders,
-    episodeLabel = episodeLabel(),
-    seriesName = seriesName.takeIf { isEpisode() },
-    durationMs = runtime?.inWholeMilliseconds,
-)
+/** A queue entry for this item. [artworkHeaders] gives the headers for its artwork address; they can hold credentials. */
+internal fun MediaItem.toPlaybackItem(artworkHeaders: (artworkUrl: String) -> Map<String, String>): PlaybackItem {
+    val artworkUrl = artwork[ArtworkKind.BACKDROP]?.url(maxWidth = 1280)
+        ?: artwork[ArtworkKind.PRIMARY]?.url(maxWidth = 1280)
+    return PlaybackItem(
+        id = id,
+        title = name,
+        positionMs = userData?.playbackPosition?.inWholeMilliseconds ?: 0L,
+        container = container,
+        artworkUrl = artworkUrl,
+        artworkHeaders = artworkUrl?.let(artworkHeaders).orEmpty(),
+        episodeLabel = episodeLabel(),
+        seriesName = seriesName.takeIf { isEpisode() },
+        durationMs = runtime?.inWholeMilliseconds,
+    )
+}

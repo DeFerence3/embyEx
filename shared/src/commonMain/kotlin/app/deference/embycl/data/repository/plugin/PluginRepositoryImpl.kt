@@ -12,6 +12,7 @@ import org.koin.core.annotation.Single
 internal class PluginRepositoryImpl(
     private val backend: PluginBackend,
     private val session: PluginAccountSession,
+    private val images: PluginImageAccessStore,
 ) : PluginRepository {
     override val plugins: Flow<List<Plugin>> = backend.plugins
 
@@ -42,6 +43,11 @@ internal class PluginRepositoryImpl(
             session.signIn(
                 pluginId = id,
                 account = check.account,
+            )
+            images.remember(
+                pluginId = id,
+                accountId = check.account.accountId,
+                access = check.account.imageAccess,
             )
             PluginSignInResult.SignedIn
         }

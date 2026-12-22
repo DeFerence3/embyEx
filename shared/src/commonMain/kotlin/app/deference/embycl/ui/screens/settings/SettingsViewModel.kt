@@ -22,7 +22,13 @@ class SettingsViewModel(
 	private val _state = MutableStateFlow(SettingsState(account = account()))
 	val state = _state.asStateFlow()
 
-	init { refreshServerInfo() }
+	init {
+		refreshServerInfo()
+		// Connecting again reads the account again: a plugin account's picture comes with its account check.
+		viewModelScope.launch {
+			session.connected.collect { _state.update { it.copy(account = account()) } }
+		}
+	}
 
 	fun signOut() = session.signOut()
 

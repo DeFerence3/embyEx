@@ -64,6 +64,13 @@ class JellyfinPluginService : MediaPluginService() {
 
 EmbyEx never receives passwords or long-lived tokens. For playback, downloads and protected artwork it receives short-lived **tickets** (`StreamTicket`: a URL plus headers). It never stores them, and asks again for each playback, download attempt or resume.
 
+Artwork and the user's picture (`AccountInfo.userImageUrl`) load straight from their URLs. When they need credentials, put headers in `AccountInfo.imageHeaders` and list the servers in `imageOrigins`, each as `scheme://host:port` with no path.
+
+- EmbyEx keeps them in memory only, refreshed each time it calls `verifyAccount`: at sign-in, app start and reconnect.
+- It sends them only to those origins, never on a redirect to another origin, and never together with Emby credentials.
+- It accepts at most 16 origins, and the same header limits as for streams.
+- Prefer a credential that can only read images, if the server offers one.
+
 ## Methods
 
 | Method | Input | Result | Required | Capability |

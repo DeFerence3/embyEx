@@ -281,7 +281,7 @@ class RemoteEmbyRepository(
         )
         val playlist = season + listOfNotNull(nextSeasonOpener(item = item, season = season))
         val artworkHeaders = mapOf(TOKEN_HEADER to connection.accessToken)
-        val items = playlist.map { it.toPlaybackItem(artworkHeaders = artworkHeaders) }
+        val items = playlist.map { entry -> entry.toPlaybackItem(artworkHeaders = { artworkHeaders }) }
         val selectedIndex = playlist.indexOfFirst { it.id == item.id }
         return PlaybackRequest(
             items = items,

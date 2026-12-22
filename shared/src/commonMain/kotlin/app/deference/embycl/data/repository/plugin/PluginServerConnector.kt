@@ -4,10 +4,14 @@ import app.deference.embycl.domain.model.download.AccountConnection
 import app.deference.embycl.domain.repository.OfflineServerResult
 import org.koin.core.annotation.Single
 
-/** Checks that a plugin account still works, as `OfflineServerConnector` does for an Emby address. */
+/**
+ * Checks that a plugin account still works, as `OfflineServerConnector` does for an Emby address. Each answer also
+ * refreshes the account's image access: kept when connected, emptied when the account can no longer be used.
+ */
 @Single
 internal class PluginServerConnector(
     private val backend: PluginBackend,
+    private val images: PluginImageAccessStore,
 ) {
     /**
      * A plugin that is no longer approved counts as unavailable, so the account
@@ -24,14 +28,41 @@ internal class PluginServerConnector(
                 pluginId = connection.pluginId,
                 serverId = check.account.serverId,
             )
-            when {
+            val result = when {
                 serverId != connection.serverId -> OfflineServerResult.WRONG_SERVER
                 check.account.userId != connection.userId -> OfflineServerResult.SIGN_IN_REQUIRED
                 else -> OfflineServerResult.CONNECTED
             }
+            rememberImages(
+                connection = connection,
+                access = if (result == OfflineServerResult.CONNECTED) check.account.imageAccess else PluginImageAccess(),
+            )
+            result
         }
-        PluginAccountCheck.SignInRequired -> OfflineServerResult.SIGN_IN_REQUIRED
-        PluginAccountCheck.WrongServer -> OfflineServerResult.WRONG_SERVER
+        PluginAccountCheck.SignInRequired -> {
+            rememberImages(
+                connection = connection,
+                access = PluginImageAccess(),
+            )
+            OfflineServerResult.SIGN_IN_REQUIRED
+        }
+        PluginAccountCheck.WrongServer -> {
+            rememberImages(
+                connection = connection,
+                access = PluginImageAccess(),
+            )
+            OfflineServerResult.WRONG_SERVER
+        }
+        // The last access stays: it may work again once the plugin or its server is back.
         PluginAccountCheck.Unavailable, PluginAccountCheck.NotApproved -> OfflineServerResult.UNAVAILABLE
     }
+
+    private fun rememberImages(
+        connection: AccountConnection.Plugin,
+        access: PluginImageAccess,
+    ) = images.remember(
+        pluginId = connection.pluginId,
+        accountId = connection.accountId,
+        access = access,
+    )
 }

@@ -261,9 +261,11 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
    - Confirmed with you on 2026-12-22:
      - A plugin's stream is resolved for each item as it starts playing, the next episode included, never for the whole queue up front.
-     - EmbyEx listens for plugin events while it is in the foreground and a plugin account is active, through AndroidX `ProcessLifecycleOwner`.
+     - EmbyEx listens for plugin events while it is in the foreground and a plugin account is active. Amended the same day: it uses the app's own visibility signal (the main window started), as the reconnect loop does, instead of AndroidX `ProcessLifecycleOwner`, so no dependency is added.
      - A plugin's image headers and user picture stay in memory only, refreshed whenever EmbyEx checks the account.
      - The resume point goes to the plugin as `startPosition`, a hint for transcoding servers. The stream's timeline still begins at the item's start.
+     - Images asked for before EmbyEx has checked a plugin account since the app started wait for one check, made by the first of them.
+     - The account picture stays `MediaRepository.userImageUrl()`. Shell and Settings read it again when the connection state changes, because a plugin's picture comes with its account check.
    - Progress:
      - Done: playback and progress.
        - `PlaybackRequest` holds the queue, a `PlaybackStream` for the selected item, and the `AccountConnection` that started it; Emby's credentials no longer travel loose. `MediaRepository.playAt` makes the stream for another queue entry, and `streamUrl` left the port.
@@ -280,6 +282,12 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
        - A layout from a plugin is at most 65,536 characters. One EmbyEx can't read counts as none, and the next change replaces it.
        - "Expire the account when the plugin says sign in again" moved from `PluginCatalogRepository` into `expiringWhenSignInRequired`, shared with the layout remote.
        - The plugin contract now states the stream header limits from playback and progress, which it had left at "no line breaks".
+     - Done: image client scoping.
+       - `ImageRequestAuthorizer` replaces the image client's blanket Emby token and host rewrite. While an Emby account is active, or none, images behave exactly as before. A plugin account's images go to their own address without the Emby token, and get the plugin's `imageHeaders` only at its `imageOrigins`.
+       - It decides again on every hop. Ktor's redirect copies all headers except `Authorization`, so headers added on one hop are removed before the next. Headers Ktor refuses to set are skipped.
+       - `PluginImageAccessStore` keeps the access of the account checked last, in memory only. Sign-in and every reconnect check refresh it. A check that says the account must sign in again, or belongs to another server, empties it. It stays after sign-out until the app closes or another account is checked, and is only used for that same account.
+       - Origins are `http(s)://host[:port]` with nothing after, at most 16, written with explicit ports. Image headers follow the stream header limits.
+       - The plugin user picture replaces the empty one. Lock-screen artwork for plugin playback gets the image headers only when its origin is listed.
 
 **Moved here from checkpoint 3**, because nothing can create a plugin account before this checkpoint:
 - `DownloadConnection` becomes sealed: `Emby(serverId, userId, baseUrl, token)` and `Plugin(serverId, userId, pluginId, accountId)`. Both keep the "never persist, redacted toString" contract.

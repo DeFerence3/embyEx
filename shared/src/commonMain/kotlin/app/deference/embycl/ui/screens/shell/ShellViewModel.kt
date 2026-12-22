@@ -25,11 +25,13 @@ class ShellViewModel(
     val events = _events.receiveAsFlow()
 
     init {
+        // Connecting again reads the picture again: a plugin account's picture comes with its account check.
         combine(
             session.account,
             session.signedIn,
             session.localFiles,
-        ) { account, _, localFiles -> if (localFiles) null else account?.userName }
+            session.connected,
+        ) { account, _, localFiles, _ -> if (localFiles) null else account?.userName }
             .onEach { name ->
                 val image = repository.userImageUrl()
                 _state.update {

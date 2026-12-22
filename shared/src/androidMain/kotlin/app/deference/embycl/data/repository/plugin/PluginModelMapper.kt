@@ -70,6 +70,11 @@ internal object PluginModelMapper {
             userName = PluginTrustPolicy.displayText(value = info.userName)
                 ?: PluginTrustPolicy.displayText(value = userId)
                 ?: userId,
+            imageAccess = PluginImageAccess(
+                headers = PluginTrustPolicy.headers(headers = info.imageHeaders),
+                origins = PluginTrustPolicy.imageOrigins(values = info.imageOrigins),
+                userImageUrl = PluginTrustPolicy.urlOrNull(value = info.userImageUrl),
+            ),
         )
     }
 

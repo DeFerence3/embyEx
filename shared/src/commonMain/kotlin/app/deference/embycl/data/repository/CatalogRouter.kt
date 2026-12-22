@@ -1,6 +1,7 @@
 package app.deference.embycl.data.repository
 
 import app.deference.embycl.data.repository.plugin.PluginCatalogRepository
+import app.deference.embycl.data.repository.plugin.PluginImageAccessStore
 import app.deference.embycl.domain.model.MediaHome
 import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.MediaItemsResult
@@ -31,6 +32,7 @@ internal class CatalogRouter(
     private val emby: RemoteEmbyRepository,
     private val plugins: PluginCatalogRepository,
     private val environment: DownloadEnvironment,
+    private val images: PluginImageAccessStore,
 ) : MediaRepository {
     override val changes: Flow<Unit> = merge(emby.changes, plugins.changes)
 
@@ -140,8 +142,11 @@ internal class CatalogRouter(
         )
     }
 
-    /** The plugin account's picture comes with the image client changes. */
-    override fun userImageUrl(): String = if (pluginAccount() == null) emby.userImageUrl() else ""
+    /** A plugin account's picture comes with its account check; Shell and Settings read it again after a reconnect. */
+    override fun userImageUrl(): String {
+        val account = pluginAccount() ?: return emby.userImageUrl()
+        return images.get(account = account)?.userImageUrl.orEmpty()
+    }
 
     override suspend fun toggleFavorite(
         itemId: String,

@@ -1,6 +1,8 @@
 package app.deference.embycl.data.repository.plugin
 
 import app.deference.embyex.plugin.sdk.model.Header
+import io.ktor.http.Url
+import io.ktor.http.parseUrl
 
 /**
  * EmbyEx's limits for values from plugins, on top of the SDK's structural
@@ -30,6 +32,9 @@ internal object PluginTrustPolicy {
     const val MAX_HEADERS = 16
     const val MAX_HEADER_NAME_LENGTH = 128
     const val MAX_HEADER_VALUE_LENGTH = 4_096
+
+    /** Origins that receive a plugin account's image headers. */
+    const val MAX_IMAGE_ORIGINS = 16
 
     /** EmbyEx's own Home layout string, kept by the server: room for every library's section with the longest ids. */
     const val MAX_HOME_LAYOUT_LENGTH = 65_536
@@ -77,6 +82,29 @@ internal object PluginTrustPolicy {
 
     private fun isHeaderValue(value: String): Boolean =
         value.length <= MAX_HEADER_VALUE_LENGTH && value.none { it.isISOControl() && it != '\t' }
+
+    /**
+     * At most [MAX_IMAGE_ORIGINS] distinct origins, as [PluginImageAccess.originOf] writes them. A value that isn't
+     * `http(s)://host[:port]`, such as one with a path, a query or user info, is dropped.
+     */
+    fun imageOrigins(values: List<String>): Set<String> = values.asSequence()
+        .filter { it.length <= MAX_URL_LENGTH && hasWebScheme(value = it) }
+        .mapNotNull { parseUrl(urlString = it) }
+        .filter { it.isOrigin() }
+        .map { PluginImageAccess.originOf(url = it) }
+        .distinct()
+        .take(n = MAX_IMAGE_ORIGINS)
+        .toSet()
+
+    private fun hasWebScheme(value: String): Boolean =
+        value.startsWith(prefix = "https://", ignoreCase = true) || value.startsWith(prefix = "http://", ignoreCase = true)
+
+    private fun Url.isOrigin(): Boolean = host.isNotBlank() &&
+        user == null &&
+        password == null &&
+        (encodedPath.isEmpty() || encodedPath == "/") &&
+        parameters.isEmpty() &&
+        fragment.isEmpty()
 
     /** The non-alphanumeric characters RFC 9110 allows in a header name. */
     private const val HEADER_NAME_SYMBOLS = "!#$%&'*+-.^_`|~"

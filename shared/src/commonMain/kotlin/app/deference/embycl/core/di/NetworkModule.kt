@@ -1,5 +1,6 @@
 package app.deference.embycl.core.di
 
+import app.deference.embycl.core.networking.ImageRequestAuthorizer
 import app.deference.embycl.core.networking.UserAgentProvider
 import app.deference.embycl.core.networking.clientEngine
 import app.deference.embycl.core.networking.configureAuth
@@ -9,13 +10,13 @@ import app.deference.embycl.core.networking.configureLogging
 import app.deference.embycl.core.networking.configureMediaDownloads
 import app.deference.embycl.core.networking.configureValidation
 import app.deference.embycl.core.networking.urlInterceptor
-import app.deference.embycl.core.session.Session
 import app.deference.embycl.core.utils.Log
 import coil3.util.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.DefaultRequest
+import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
+import io.ktor.client.plugins.plugin
 import io.ktor.http.userAgent
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Named
@@ -47,19 +48,23 @@ class NetworkModule {
 	
 	@Single
 	@Named("image_client")
-	fun provideImageHttpClient(
-		userAgentProvider: UserAgentProvider
+	internal fun provideImageHttpClient(
+		userAgentProvider: UserAgentProvider,
+		authorizer: ImageRequestAuthorizer,
 	): HttpClient {
 		return HttpClient(engineFactory = clientEngine) {
-			// ONLY append the auth headers Emby needs to serve the image.
+			// ONLY the user agent here: ImageRequestAuthorizer adds the headers each account's images need.
 			// Do NOT install ContentNegotiation, Auth, or your custom Loggin plugin.
 			// Do NOT set accept(ContentType.Application.Json).
 			install(DefaultRequest) {
 				userAgent(userAgentProvider.getUserAgent())
-				header("X-Emby-Token", Session.accessToken ?: "")
 			}
 		}.apply {
-			urlInterceptor() // Keep if this appends API keys to the URL
+			// Added after HttpRedirect, so it runs for every hop of a redirected request.
+			plugin(HttpSend).intercept { request ->
+				authorizer.authorize(request = request)
+				execute(request)
+			}
 		}
 	}
 	
