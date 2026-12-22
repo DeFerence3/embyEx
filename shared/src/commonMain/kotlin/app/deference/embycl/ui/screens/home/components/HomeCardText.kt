@@ -1,6 +1,7 @@
 package app.deference.embycl.ui.screens.home.components
 
 import androidx.compose.runtime.Composable
+import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.ui.screens.home.model.HomeCardKind
 import app.deference.embycl.ui.screens.home.model.HomeCardUi
 import embyex.shared.generated.resources.Res
@@ -16,7 +17,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun HomeCardUi.kicker(): String? = when {
     seriesName != null && episodeLabel != null -> "$seriesName · $episodeLabel"
     seriesName != null -> seriesName
-    type == "Movie" && year != null -> stringResource(
+    itemKind == ItemKind.MOVIE && year != null -> stringResource(
         resource = Res.string.home_movie_year,
         year,
     )

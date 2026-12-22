@@ -17,6 +17,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 import org.koin.core.annotation.Single
+import kotlin.time.Duration
 
 /**
  * The catalogue of a plugin account, shaped like `RemoteEmbyRepository`'s. Where
@@ -110,10 +111,10 @@ internal class PluginCatalogRepository(
             hiddenFromResume.hide(
                 account = account.key(),
                 itemId = itemId,
-                positionTicks = backend.item(
+                position = backend.item(
                     account = account,
                     itemId = itemId,
-                ).resumeTicks(),
+                ).resumePosition(),
             )
         } else {
             hiddenFromResume.unhide(
@@ -254,7 +255,7 @@ internal class PluginCatalogRepository(
             )
         }
         val hidden = hiddenFromResume.hidden(account = account.key())
-        val visible = page.items.filter { item -> hidden[item.id] != item.resumeTicks() }
+        val visible = page.items.filter { item -> hidden[item.id] != item.resumePosition().inWholeMilliseconds }
         return HomeSectionResult.Loaded(
             items = visible,
             total = page.total?.minus(page.items.size - visible.size),
@@ -323,7 +324,7 @@ internal class PluginCatalogRepository(
         userId = userId,
     )
 
-    private fun EmbyItem.resumeTicks(): Long = userData?.playbackPositionTicks ?: 0
+    private fun EmbyItem.resumePosition(): Duration = userData?.playbackPosition ?: Duration.ZERO
 
     private companion object {
         /** Emby's page sizes, so both kinds of account look the same. */

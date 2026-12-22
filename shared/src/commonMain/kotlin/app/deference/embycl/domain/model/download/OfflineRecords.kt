@@ -2,6 +2,7 @@ package app.deference.embycl.domain.model.download
 
 import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.EmbyUserData
+import kotlin.time.Duration
 
 data class OfflineAccountKey(val serverId: String, val userId: String) {
     init { require(serverId.isNotBlank() && userId.isNotBlank()) }
@@ -84,7 +85,7 @@ data class OfflineAsset(
 
 data class OfflinePlayback(
     val key: OfflineMediaKey,
-    val positionTicks: Long,
+    val position: Duration,
     val played: Boolean,
     val revision: Long,
     val acknowledgedRevision: Long,

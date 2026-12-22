@@ -117,9 +117,9 @@ Domain decisions confirmed with the user:
   - Revoking the plugin of the active account also signs out (confirmed with the user on 2026-12-21).
   - Stored plugin server ids are namespaced as `plugin:<package>:<server id>`, so one plugin can never address another's accounts or downloads.
 - **Catalogue:** plugin accounts are routed beneath the existing ports (`CatalogRouter : EmbyRepository`), so existing ViewModels don't change.
-  - `PluginCatalogRepository` applies EmbyEx's defaults for missing features, and `PluginModelMapper` maps SDK models onto the Emby type strings the UI checks, through `PluginTrustPolicy`.
+  - `PluginCatalogRepository` applies EmbyEx's defaults for missing features, and `PluginModelMapper` maps SDK models onto the domain models, through `PluginTrustPolicy`.
   - A missing feature without a default is hidden, never shown as empty: without `FAVORITES` the Favorites row is left out of Home (confirmed with the user on 2026-12-21).
-  - Plugin events are subscribed with playback (checkpoint 4, step 5), not for catalogue screens, so a plugin isn't kept running while Home is open (confirmed with the user on 2026-12-21).
+  - Plugin events are subscribed with playback (checkpoint 4, step 6), not for catalogue screens, so a plugin isn't kept running while Home is open (confirmed with the user on 2026-12-21).
 - **Plugin access:** `AidlPluginBackend` wraps `MediaPluginClient`. It applies EmbyEx's trust policy and maps `sdk.model` types to domain models.
 
 ## Sources

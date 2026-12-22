@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -147,7 +148,7 @@ class OfflineDownloadsViewModel(
             catch (e: OfflineStorageException) { if (e.reason == OfflineStorageFailure.BUSY) prior else null }
         }
         val poster = asset("poster", previous?.item?.localArtwork)
-        val position = playback?.positionTicks ?: 0
+        val position = playback?.position ?: Duration.ZERO
         val metadata = row.media.item
         val checkedAssets = assets.map { asset ->
             if (asset.kind != OfflineAssetKind.SUBTITLE || asset.state != OfflineAssetState.READY) asset
@@ -160,7 +161,7 @@ class OfflineDownloadsViewModel(
         }
         return SavedDownloadUi(row, DownloadListItem(row.id, metadata.name,
             listOfNotNull(metadata.seriesName, metadata.subtitle(), row.source.name).joinToString(" · "), row.task, poster,
-            available, if (position > 0) "Resume at ${position / 10_000_000 / 60} min" else null, checking),
+            available, if (position.isPositive()) "Resume at ${position.inWholeMinutes} min" else null, checking),
             asset("backdrop", previous?.backdrop), asset("logo", previous?.logo), position, checkedAssets)
     }
 

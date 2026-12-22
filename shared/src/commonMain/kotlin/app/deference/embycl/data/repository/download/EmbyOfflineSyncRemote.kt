@@ -1,6 +1,7 @@
 package app.deference.embycl.data.repository.download
 
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.data.remote.emby.EmbyItemDto
+import app.deference.embycl.data.remote.emby.EmbyModelMapper
 import app.deference.embycl.domain.model.download.*
 import app.deference.embycl.domain.repository.*
 import io.ktor.client.HttpClient
@@ -24,13 +25,13 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
         verify(emby)
         val body = response(DownloadRequests.metadata(emby, "Users", emby.userId, "Items", itemId))
         val root = json.parseToJsonElement(body).jsonObject
-        val item = json.decodeFromJsonElement<EmbyItem>(root)
+        val item = json.decodeFromJsonElement<EmbyItemDto>(root)
         if (item.id != itemId || (item.serverId != null && item.serverId != connection.serverId)) fail(OfflineSyncFailure.WRONG_SERVER)
         val userData = root["UserData"] as? JsonObject ?: fail(OfflineSyncFailure.UNSUPPORTED)
         val state = item.userData ?: fail(OfflineSyncFailure.UNSUPPORTED)
         if (state.playbackPositionTicks < 0 || (state.playCount ?: 0) < 0) fail(OfflineSyncFailure.UNSUPPORTED)
         // Persist only documented user-data fields, never arbitrary server extensions/URLs.
-        OfflineRemoteMedia(item, JsonObject(userData.filterKeys { it in userDataFields }))
+        OfflineRemoteMedia(EmbyModelMapper.item(item = item), JsonObject(userData.filterKeys { it in userDataFields }))
     }
 
     override suspend fun write(connection: DownloadConnection, itemId: String, userData: JsonObject) {

@@ -1,20 +1,13 @@
 package app.deference.embycl.domain.model
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import kotlin.time.Duration
+import kotlin.time.Instant
 
-@Serializable
 data class EmbyUserData(
-	@SerialName("PlaybackPositionTicks")
-	val playbackPositionTicks: Long = 0,
-	@SerialName("PlayedPercentage")
-	val playedPercentage: Double? = null,
-	@SerialName("Played")
-	val played: Boolean = false,
-	@SerialName("IsFavorite")
-	val isFavorite: Boolean = false,
-	@SerialName("PlayCount")
-	val playCount: Int? = null,
-	@SerialName("LastPlayedDate")
-	val lastPlayedDate: kotlin.time.Instant? = null,
+    val playbackPosition: Duration = Duration.ZERO,
+    val playedPercentage: Double? = null,
+    val played: Boolean = false,
+    val isFavorite: Boolean = false,
+    val playCount: Int? = null,
+    val lastPlayedDate: Instant? = null,
 )

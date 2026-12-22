@@ -1,6 +1,7 @@
 package app.deference.embycl.domain.model.home
 
 import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.LibraryKind
 
 data class HomeLayoutPrefs(
     val top: HomeTop = HomeTop.ContinueWatching,
@@ -16,7 +17,7 @@ data class HomeLayoutPrefs(
         val latest = libraries.map { library ->
             HomeSectionPref(
                 id = HomeSectionId.LatestIn(libraryId = library.id),
-                visible = library.collectionType in SHOWN_BY_DEFAULT,
+                visible = library.libraryKind in SHOWN_BY_DEFAULT,
             )
         }
 
@@ -41,7 +42,7 @@ data class HomeLayoutPrefs(
     )
 
     companion object {
-        private val SHOWN_BY_DEFAULT = setOf("movies", "tvshows")
+        private val SHOWN_BY_DEFAULT = setOf(LibraryKind.MOVIES, LibraryKind.TV_SHOWS)
         private val FIXED_TAIL = listOf(HomeSectionId.Favorites, HomeSectionId.Downloaded)
     }
 }

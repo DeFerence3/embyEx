@@ -1,5 +1,6 @@
 package app.deference.embycl.ui.screens.home
 
+import app.deference.embycl.domain.model.ArtworkKind
 import app.deference.embycl.domain.model.EmbyHome
 import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
@@ -13,8 +14,9 @@ import app.deference.embycl.ui.screens.home.model.HomeSectionKind
 import app.deference.embycl.ui.screens.home.model.HomeSectionUi
 import app.deference.embycl.ui.screens.home.model.HomeSpotlightKind
 import app.deference.embycl.ui.screens.home.model.HomeSpotlightUi
+import kotlin.time.Duration
 
-private const val TICKS_PER_MINUTE = 600_000_000L
+private const val CARD_IMAGE_WIDTH = 600
 private const val JUST_ADDED_LIMIT = 12
 
 internal fun EmbyHome.toContentUi(
@@ -95,14 +97,15 @@ private fun spotlightOf(
 
 internal fun EmbyItem.toCardUi(inContinueWatching: Boolean): HomeCardUi {
     val data = userData
-    val position = data?.playbackPositionTicks ?: 0L
-    val runtime = runTimeTicks
-    val inProgress = position > 0 && data?.played != true
-    val still = if (isEpisode()) imageUrl(type = "Primary") ?: imageUrl(type = "Backdrop") else imageUrl(type = "Backdrop") ?: imageUrl(type = "Primary")
+    val position = data?.playbackPosition ?: Duration.ZERO
+    val inProgress = position.isPositive() && data?.played != true
+    val poster = artwork[ArtworkKind.PRIMARY]?.url(maxWidth = CARD_IMAGE_WIDTH)
+    val backdrop = artwork[ArtworkKind.BACKDROP]?.url(maxWidth = CARD_IMAGE_WIDTH)
+    val still = if (isEpisode()) poster ?: backdrop else backdrop ?: poster
     return HomeCardUi(
         id = id,
         title = name,
-        type = type,
+        itemKind = kind,
         isFolder = isFolder,
         kind = when {
             inProgress -> HomeCardKind.Resume
@@ -113,15 +116,15 @@ internal fun EmbyItem.toCardUi(inContinueWatching: Boolean): HomeCardUi {
         seriesName = seriesName,
         episodeLabel = episodeLabel(),
         year = productionYear,
-        minutesLeft = if (inProgress && runtime != null) ((runtime - position) / TICKS_PER_MINUTE).toInt().coerceAtLeast(1) else null,
-        runtimeMinutes = runtime?.let { (it / TICKS_PER_MINUTE).toInt() }?.takeIf { it > 0 },
+        minutesLeft = if (inProgress && runtime != null) (runtime - position).inWholeMinutes.toInt().coerceAtLeast(1) else null,
+        runtimeMinutes = runtime?.inWholeMinutes?.toInt()?.takeIf { it > 0 },
         progress = if (inProgress) data?.playedPercentage?.let { (it / 100.0).toFloat().coerceIn(0f, 1f) } else null,
         isWatched = data?.played == true,
         isFavorite = data?.isFavorite == true,
         isDownloaded = isAvailableOffline,
-        posterUrl = imageUrl(type = "Primary"),
+        posterUrl = poster,
         stillUrl = still,
-        backdropUrl = imageUrl(type = "Backdrop", maxWidth = 1600) ?: still,
+        backdropUrl = artwork[ArtworkKind.BACKDROP]?.url(maxWidth = 1600) ?: still,
     )
 }
 

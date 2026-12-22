@@ -1,6 +1,9 @@
 package app.deference.embycl.data.repository.download
 
 import app.deference.embycl.data.local.database.OfflineStorage
+import app.deference.embycl.data.remote.emby.EmbyArtwork
+import app.deference.embycl.domain.model.Artwork
+import app.deference.embycl.domain.model.ArtworkKind
 import app.deference.embycl.domain.model.download.*
 import app.deference.embycl.domain.repository.*
 import io.ktor.client.HttpClient
@@ -25,15 +28,17 @@ class EmbyDownloadAssetFetcher(
     private data class AssetRequest(val target: OfflineAssetTarget, val segments: List<String>, val tag: String? = null)
     private fun targets(row: StoredDownload): List<AssetRequest> = buildList {
         val item = row.media.item
-        fun image(kind: OfflineAssetKind, id: String?, type: String, tag: String?) {
-            if (!id.isNullOrBlank() && !tag.isNullOrBlank()) add(AssetRequest(OfflineAssetTarget(kind, "jpg"), listOf("Items", id, "Images", type), tag))
+        // Emby images only; the poster falls back to the series poster, as saved downloads always have.
+        fun image(kind: OfflineAssetKind, artwork: Artwork?) {
+            val emby = artwork as? EmbyArtwork ?: return
+            val tag = emby.tag
+            if (emby.itemId.isNotBlank() && !tag.isNullOrBlank()) {
+                add(AssetRequest(OfflineAssetTarget(kind, "jpg"), listOf("Items", emby.itemId, "Images", emby.imageType), tag))
+            }
         }
-        image(OfflineAssetKind.POSTER, if (item.imageTags["Primary"] != null) item.id else item.seriesId,
-            "Primary", item.imageTags["Primary"] ?: item.seriesPrimaryImageTag)
-        image(OfflineAssetKind.BACKDROP, if (item.backdropImageTags.isNotEmpty()) item.id else item.parentBackdropItemId,
-            "Backdrop", item.backdropImageTags.firstOrNull() ?: item.parentBackdropImageTags.firstOrNull())
-        image(OfflineAssetKind.LOGO, if (item.imageTags["Logo"] != null) item.id else item.parentLogoItemId,
-            "Logo", item.imageTags["Logo"] ?: item.parentLogoImageTag)
+        image(OfflineAssetKind.POSTER, item.artwork[ArtworkKind.PRIMARY] ?: item.artwork[ArtworkKind.SERIES_PRIMARY])
+        image(OfflineAssetKind.BACKDROP, item.artwork[ArtworkKind.BACKDROP])
+        image(OfflineAssetKind.LOGO, item.artwork[ArtworkKind.LOGO])
         row.source.subtitles.filter { it.availability == SubtitleAvailability.SEPARATE_FILE }.forEach { subtitle ->
             val index = subtitle.stream.index ?: return@forEach
             val format = subtitle.format ?: return@forEach

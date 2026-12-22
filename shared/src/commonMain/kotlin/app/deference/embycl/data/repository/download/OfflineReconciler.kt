@@ -1,5 +1,7 @@
 package app.deference.embycl.data.repository.download
 
+import app.deference.embycl.data.remote.emby.EmbyModelMapper
+import app.deference.embycl.data.remote.emby.EmbyUserDataDto
 import app.deference.embycl.domain.model.EmbyUserData
 import app.deference.embycl.domain.model.download.*
 import app.deference.embycl.domain.repository.*
@@ -59,7 +61,7 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
         val local = intent.playback
         val attempt = intent.journal.attempt
         if (attempt != null) {
-            val target = json.decodeFromJsonElement<EmbyUserData>(attempt.userData)
+            val target = serverUserData(document = attempt.userData)
             if (state.sameWatchState(target)) {
                 repository.acknowledgePlayback(key, attempt.revision, state)
                 return
@@ -69,7 +71,7 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
                 conflict(intent, state); return
             }
         } else {
-            if (state.playbackPositionTicks == local.positionTicks && state.played == local.played) {
+            if (state.playbackPosition == local.position && state.played == local.played) {
                 repository.acknowledgePlayback(key, local.revision, state); return
             }
             if (local.serverBaseline == null || !state.sameWatchState(local.serverBaseline)) {
@@ -78,7 +80,7 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
         }
         // Preserve the latest unrelated flags on a safe retry. Do not increment play counts or replay sessions.
         val target = JsonObject(remoteItem.userData.toMutableMap().apply {
-            put("PlaybackPositionTicks", attempt?.userData?.get("PlaybackPositionTicks") ?: JsonPrimitive(local.positionTicks))
+            put("PlaybackPositionTicks", attempt?.userData?.get("PlaybackPositionTicks") ?: JsonPrimitive(EmbyModelMapper.ticks(duration = local.position)))
             put("Played", attempt?.userData?.get("Played") ?: JsonPrimitive(local.played))
         })
         val sent = PlaybackSyncAttempt(attempt?.revision ?: local.revision, target)
@@ -90,7 +92,7 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
         val confirmed = remote.read(connection, key.itemId)
         guard(connection)
         val accepted = confirmed.item.userData ?: throw OfflineSyncException(OfflineSyncFailure.UNSUPPORTED)
-        if (accepted.sameWatchState(json.decodeFromJsonElement<EmbyUserData>(target))) {
+        if (accepted.sameWatchState(serverUserData(document = target))) {
             repository.acknowledgePlayback(key, sent.revision, accepted)
         } else {
             current(key)?.let {
@@ -101,6 +103,10 @@ class OfflineReconciler(private val repository: OfflineRepository, private val r
         }
         if (playback.request.value?.key?.mediaKey() != key) repository.refreshMedia(key, confirmed.item)
     }
+
+    // The sync journal keeps Emby's own user-data document; see PlaybackSyncAttempt.
+    private fun serverUserData(document: JsonObject): EmbyUserData =
+        EmbyModelMapper.userData(userData = json.decodeFromJsonElement<EmbyUserDataDto>(document))
 
     private suspend fun conflict(intent: PendingPlaybackSync, state: EmbyUserData) {
         repository.updateSyncJournal(intent, PlaybackSyncJournal(PlaybackSyncBlock.CONFLICT, state))

@@ -1,21 +1,13 @@
 package app.deference.embycl.domain.model
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import kotlin.time.Duration
 
-/** Deliberately excludes server paths, delivery URLs, open tokens, and HTTP headers. */
-@Serializable
+/** One playable version of an item. Deliberately excludes server paths, delivery URLs, tokens and HTTP headers. */
 data class EmbyMediaSource(
-    @SerialName("Id") val id: String? = null,
-    @SerialName("Name") val name: String? = null,
-    @SerialName("Protocol") val protocol: String? = null,
-    @SerialName("Type") val type: String? = null,
-    @SerialName("Container") val container: String? = null,
-    @SerialName("Size") val size: Long? = null,
-    @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
-    @SerialName("IsRemote") val isRemote: Boolean = false,
-    @SerialName("IsInfiniteStream") val isInfiniteStream: Boolean = false,
-    @SerialName("RequiresOpening") val requiresOpening: Boolean = false,
-    @SerialName("RequiresClosing") val requiresClosing: Boolean = false,
-    @SerialName("MediaStreams") val mediaStreams: List<EmbyMediaStream> = emptyList(),
+    val id: String? = null,
+    val name: String? = null,
+    val container: String? = null,
+    val size: Long? = null,
+    val runtime: Duration? = null,
+    val mediaStreams: List<EmbyMediaStream> = emptyList(),
 )

@@ -121,7 +121,7 @@ Layer rules:
   - `50–59` optional: getHomeLayout, setHomeLayout (opaque string)
 - **Wire types** are structured parcelables and `@Backing(type="int")` enums declared in `.aidl`, all named with a `Parcel` suffix. They grow by appending fields and members.
 - `ErrorCodeParcel`: INTERNAL, AUTH_REQUIRED, NOT_FOUND, NETWORK, SERVER, UNSUPPORTED, RATE_LIMITED, WRONG_SERVER, ACCESS_DENIED, RESPONSE_TOO_LARGE, INVALID_REQUEST, TIMEOUT.
-- **Units:** times are in **milliseconds** on the wire (`…Ms`), and EmbyEx converts them to Emby ticks. Ids are opaque strings.
+- **Units:** times are in **milliseconds** on the wire (`…Ms`), and EmbyEx converts them to `kotlin.time.Duration`. Ids are opaque strings.
 - **Capabilities** (`PluginCapability`): the SDK supports every feature, but a plugin may not. The host hides unsupported actions instead of failing.
 - **Events** (`IPluginEvents`, oneway): `onChanged(accountId)` and `onAccountInvalid(accountId)`. They feed `EmbyRepository.changes` and auth expiry.
 
@@ -233,14 +233,14 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
 4. Catalogue: done.
    - `CatalogRouter` (bound to itself only) sends each `EmbyRepository` call to `RemoteEmbyRepository`, or to `PluginCatalogRepository` for a plugin connection. With no connection it goes to Emby, as before. `EmbyRepositoryImpl` wraps the router, so the offline decorator and every ViewModel are unchanged.
    - `PluginBackend` gained the catalogue calls. `AidlPluginBackend` maps every failure to `PluginCallException(PluginFailure)`, an `IOException`, so catalogue callers fall back to saved media as for Emby. The plugin's own error message is never shown.
-   - `PluginModelMapper` maps SDK models onto Emby's type strings and ticks, through `PluginTrustPolicy` (one place for all limits: ids up to 256 characters, names 80, titles 300, text 10,000, URLs 4,096, and caps on libraries, genres, people, streams and sources). Pages are cut to the limit asked for.
+   - `PluginModelMapper` maps SDK models onto the domain models (Emby's type strings and ticks until step 5), through `PluginTrustPolicy` (one place for all limits: ids up to 256 characters, names 80, titles 300, text 10,000, URLs 4,096, and caps on libraries, genres, people, streams and sources). Pages are cut to the limit asked for.
    - Page sizes match Emby's: Continue watching 20, Latest 24, Favorites 24, libraries 100, search 60.
    - Plugin info (name, version, features) is fetched once per binding in `PluginConnectionManager.info`.
    - EmbyEx defaults: without `HIDE_FROM_RESUME`, `HiddenFromResumeStore` keeps a per-account list (`resume_hidden:<server>:<user>`, at most 500). An item stays hidden while its resume position is unchanged, so watching it again brings it back. Without `SERVER_INFO`, server details come from the account's server name and the plugin's name and version.
    - Confirmed with you: without `FAVORITES`, the Favorites row is left out of Home. Search, favorite and played actions without their feature fail with `UNSUPPORTED`, and the UI hides them in checkpoint 5.
    - When a plugin says the account must sign in again, the account is expired, as a 401 does for Emby.
-   - `EmbyPerson.artworkUrl` carries a plugin's absolute person image, as `EmbyItem.artwork` does for items.
-   - Plugin playback, `streamUrl` and progress reports fail with `UNSUPPORTED` until step 5.
+   - A plugin's absolute person image is the person's `artwork`, as for items.
+   - Plugin playback, `streamUrl` and progress reports fail with `UNSUPPORTED` until step 6.
 5. Cleanup: strip Emby logic from the domain and UI. Confirmed with you on 2026-12-21: this comes before plugin playback.
    - Catalogue models become app-owned: no Emby JSON names, no image URL building and no `Session` reads in the domain. Emby's JSON stays in data-layer models mapped at the boundary, as the Android data-layer guide recommends.
    - Artwork: an item holds one `Artwork` per `ArtworkKind`, which gives a URL for a requested width. Emby's artwork builds its image URL with that width; a plugin's or a saved file's URL ignores it. Today's image sizes stay the same.
@@ -249,6 +249,13 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
    - ViewModels and composables stop reading the global `Session` and use injected domain ports.
    - Wire types that only the data layer uses, such as `AuthenticateRequest` and `EmbyPlaybackReport`, move into the data layer. The Emby sign-in feature stays Emby-only, so its models (`EmbyServer`, `EmbyUser`, server discovery) keep their names.
    - Last, a rename-only commit gives the domain and UI neutral names (`MediaItem`, `MediaRepository`, `PlaybackRequest`, `AccountConnection`, the details and player screens). Emby's data classes and the app name keep theirs.
+   - Progress:
+     - Done: Emby's wire types moved into the data layer, and `ServerInfo` became app-owned.
+     - Done: app-owned catalogue models. `EmbyArtwork` (data layer) builds Emby's image URL for the asked width; `FixedArtwork` serves plugin and saved-file URLs. `ArtworkKind.SERIES_PRIMARY` exists only so saved downloads keep falling back to the series poster; screens ignore it.
+     - `EmbyModelMapper` maps Emby's DTOs to the domain and back; the reverse direction is only for saved snapshots. The storage models `StoredDownloadSource`, `StoredDownloadSubtitle` and `StoredSyncJournal` reuse Emby's DTOs, so stored JSON is unchanged.
+     - Labels for kinds are Compose resources (`media_kind_*`, `media_library_*`, `search_kind_*`, `media_stream_*`). Cards fall back to the library or item kind when there is no episode, season or year line.
+     - `HiddenFromResumeStore` now stores positions in milliseconds. No plugin exists yet, so no stored lists are affected.
+     - Next: ViewModels and composables stop reading `Session`; then the rename commit.
 6. Playback and progress, Home layout routing, image client scoping, and plugin events.
    - Confirmed with you: EmbyEx subscribes to plugin events (content changed, account signed out) here, with playback, not earlier. Until then a plugin stays bound only during calls and the one-minute idle window.
 
@@ -273,7 +280,7 @@ Following [branch by abstraction](https://martinfowler.com/bliki/BranchByAbstrac
 - **`PluginModelMapper` + `PluginTrustPolicy`** (EmbyEx-only policy on top of the SDK's checks):
   - Caps strings, lists and page sizes.
   - Sends artwork headers only to the account's declared `imageOrigins`.
-  - Maps `sdk.model` types to domain models: `ItemKind` to the Emby type strings the UI relies on (`isEpisode()` and others), and `Duration` to ticks.
+  - Maps `sdk.model` types to the domain models: SDK kinds to the domain enums, artwork to `FixedArtwork`, and times stay `Duration`.
 - **Koin:** `@Single(binds = [PluginBackend::class])` on `AidlPluginBackend` in androidMain, and on `NoPluginBackend` in `NoPluginBackend.jvm.kt` and `NoPluginBackend.ios.kt`. JVM and iOS report no plugins.
 - `PluginCatalogRepository` applies the EmbyEx defaults from the table above whenever a capability is missing: local hidden-from-resume list, host-built up-next queue, next-season opener, and server info from `PluginInfo`. The local lists use DataStore keys scoped to the namespaced account, like `home_layout:`.
 

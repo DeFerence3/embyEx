@@ -1,12 +1,13 @@
 package app.deference.embycl.ui.screens.home.model
 
 import androidx.compose.runtime.Immutable
+import app.deference.embycl.domain.model.ItemKind
 
 @Immutable
 data class HomeCardUi(
     val id: String,
     val title: String,
-    val type: String,
+    val itemKind: ItemKind,
     val isFolder: Boolean,
     val kind: HomeCardKind,
     val seriesId: String?,

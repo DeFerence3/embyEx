@@ -1,5 +1,8 @@
 package app.deference.embycl.data.local.database
 
+import app.deference.embycl.data.remote.emby.EmbyItemDto
+import app.deference.embycl.data.remote.emby.EmbyModelMapper
+import app.deference.embycl.data.remote.emby.EmbyUserDataDto
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import app.deference.embycl.data.local.database.dao.DownloadWithMedia
@@ -44,6 +47,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration
 import org.koin.core.annotation.Single
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -103,7 +107,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         downloadDao.saveDownload(
 	        DownloadEntity(
 				Uuid.random().toString(), key.serverId, key.userId, key.itemId, key.mediaSourceId,
-				task.status.name, json.encodeToString(task), json.encodeToString(ready.source), json.encodeToString(ready.probe),
+				task.status.name, json.encodeToString(task), json.encodeToString(StoredOfflineMapper.storedSource(source = ready.source)), json.encodeToString(ready.probe),
 				null, LocalMediaState.NOT_READY.name, now, now, 0,
 			)
         )
@@ -128,7 +132,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         } else require(updated.localMediaState == LocalMediaState.NOT_READY)
         downloadDao.saveDownload(row.download.copy(
             taskJson = json.encodeToString(updated.task), status = updated.task.status.name,
-            sourceJson = json.encodeToString(updated.source),
+            sourceJson = json.encodeToString(StoredOfflineMapper.storedSource(source = updated.source)),
             probeJson = json.encodeToString(updated.probe), relativeMediaPath = updated.relativeMediaPath,
             localMediaState = updated.localMediaState.name, updatedAt = Clock.System.now().toEpochMilliseconds(),
             revision = nextRevision(expected.revision),
@@ -151,7 +155,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         mediaDao.saveMedia(
 	        MediaEntity(
 		        key.account.serverId, key.account.userId, key.itemId, item.name,
-				listOfNotNull(item.name, item.seriesName).joinToString("\n").lowercase(), json.encodeToString(item), now
+				listOfNotNull(item.name, item.seriesName).joinToString("\n").lowercase(), json.encodeToString(EmbyModelMapper.itemDto(item = item)), now
 	        )
         )
         val old = playbackDao.playback(key.account.serverId, key.account.userId, key.itemId)
@@ -160,15 +164,16 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
             playbackDao.savePlayback(
 	            PlaybackEntity(
 	            key.account.serverId, key.account.userId, key.itemId,
-				item.userData?.playbackPositionTicks ?: 0, item.userData?.played ?: false, 0, 0,
-				item.userData?.let { json.encodeToString(it) }, now
+				item.userData?.let { EmbyModelMapper.ticks(duration = it.playbackPosition) } ?: 0, item.userData?.played ?: false, 0, 0,
+				item.userData?.let { json.encodeToString(EmbyModelMapper.userDataDto(userData = it)) }, now
             )
             )
         } else if (pending == null && item.userData != null) {
-            val revision = if (old.positionTicks != item.userData.playbackPositionTicks || old.played != item.userData.played)
+            val positionTicks = EmbyModelMapper.ticks(duration = item.userData.playbackPosition)
+            val revision = if (old.positionTicks != positionTicks || old.played != item.userData.played)
                 nextRevision(old.revision) else old.revision
-            playbackDao.savePlayback(old.copy(positionTicks = item.userData.playbackPositionTicks, played = item.userData.played,
-                revision = revision, serverBaselineJson = json.encodeToString(item.userData), acknowledgedRevision = revision, updatedAt = now))
+            playbackDao.savePlayback(old.copy(positionTicks = positionTicks, played = item.userData.played,
+                revision = revision, serverBaselineJson = json.encodeToString(EmbyModelMapper.userDataDto(userData = item.userData)), acknowledgedRevision = revision, updatedAt = now))
         }
     }
 
@@ -189,11 +194,17 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         downloadDao.deleteDownload(key.serverId, key.userId, key.itemId, key.mediaSourceId, expected.downloadId, expected.revision) == 1
     }
 
-    override suspend fun savePlayback(key: OfflineMediaKey, positionTicks: Long, played: Boolean): OfflinePlayback =
-        checkNotNull(saveProgress(key, null, positionTicks, played))
+    override suspend fun savePlayback(key: OfflineMediaKey, position: Duration, played: Boolean): OfflinePlayback =
+        checkNotNull(saveProgress(key, null, storedTicks(position = position), played))
 
-    override suspend fun savePlaybackIfUnchanged(key: OfflineMediaKey, expectedRevision: Long, positionTicks: Long, played: Boolean): OfflinePlayback? =
-        saveProgress(key, expectedRevision, positionTicks, played)
+    override suspend fun savePlaybackIfUnchanged(key: OfflineMediaKey, expectedRevision: Long, position: Duration, played: Boolean): OfflinePlayback? =
+        saveProgress(key, expectedRevision, storedTicks(position = position), played)
+
+    // Checked before conversion, which would clamp a negative position to zero.
+    private fun storedTicks(position: Duration): Long {
+        require(!position.isNegative())
+        return EmbyModelMapper.ticks(duration = position)
+    }
 
     private suspend fun saveProgress(key: OfflineMediaKey, expectedRevision: Long?, positionTicks: Long, played: Boolean): OfflinePlayback? = write {
         require(positionTicks >= 0)
@@ -217,7 +228,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         val old = playbackDao.playback(key.account.serverId, key.account.userId, key.itemId) ?: return@write false
         val pending = outboxDao.outbox(key.account.serverId, key.account.userId, key.itemId) ?: return@write false
         if (revision <= old.acknowledgedRevision || revision > old.revision) return@write false
-        val baseline = json.encodeToString(serverState)
+        val baseline = json.encodeToString(EmbyModelMapper.userDataDto(userData = serverState))
         playbackDao.savePlayback(old.copy(acknowledgedRevision = revision, serverBaselineJson = baseline))
         if (pending.revision == revision) {
             check(outboxDao.deleteAcknowledged(old.serverId, old.userId, old.itemId, revision) == 1)
@@ -233,7 +244,7 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         val key = expected.playback.key
         val row = outboxDao.outbox(key.account.serverId, key.account.userId, key.itemId) ?: return@write false
         if (row.model() != expected) return@write false
-        outboxDao.saveOutbox(row.copy(syncJson = json.encodeToString(journal)))
+        outboxDao.saveOutbox(row.copy(syncJson = json.encodeToString(StoredOfflineMapper.storedJournal(journal = journal))))
         true
     }
 
@@ -244,10 +255,10 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
         val old = checkNotNull(playbackDao.playback(key.account.serverId, key.account.userId, key.itemId))
         val remote = expected.journal.serverState
         if (choice != PlaybackSyncChoice.RETRY && (expected.journal.block != PlaybackSyncBlock.CONFLICT || remote == null)) return@write false
-        val baseline = remote?.let { json.encodeToString(it) } ?: row.serverBaselineJson
+        val baseline = remote?.let { json.encodeToString(EmbyModelMapper.userDataDto(userData = it)) } ?: row.serverBaselineJson
         if (choice == PlaybackSyncChoice.USE_SERVER) {
             val revision = nextRevision(old.revision)
-            playbackDao.savePlayback(old.copy(positionTicks = remote!!.playbackPositionTicks, played = remote.played,
+            playbackDao.savePlayback(old.copy(positionTicks = EmbyModelMapper.ticks(duration = remote!!.playbackPosition), played = remote.played,
                 revision = revision, acknowledgedRevision = revision, serverBaselineJson = baseline))
             check(outboxDao.deleteAcknowledged(row.serverId, row.userId, row.itemId, row.revision) == 1)
         } else {
@@ -261,25 +272,30 @@ class RoomOfflineRepository(factory: OfflineDatabaseFactory) : OfflineRepository
     }
 
     private fun OutboxEntity.model() = PendingPlaybackSync(OfflinePlayback(
-        OfflineMediaKey(OfflineAccountKey(serverId, userId), itemId), positionTicks, played, revision,
-        acknowledgedRevision, serverBaselineJson?.let { json.decodeFromString<EmbyUserData>(it) }, updatedAt,
-    ), createdAt, syncJson?.let { json.decodeFromString<PlaybackSyncJournal>(it) } ?: PlaybackSyncJournal())
+        OfflineMediaKey(OfflineAccountKey(serverId, userId), itemId), EmbyModelMapper.duration(ticks = positionTicks), played, revision,
+        acknowledgedRevision, baseline(json = serverBaselineJson), updatedAt,
+    ), createdAt, syncJson?.let { StoredOfflineMapper.journal(journal = json.decodeFromString<StoredSyncJournal>(it)) } ?: PlaybackSyncJournal())
 
     private fun DownloadWithMedia.model() = StoredDownload(
-        download.id, json.decodeFromString(download.taskJson), json.decodeFromString(download.sourceJson),
-        json.decodeFromString(download.probeJson), OfflineMedia(json.decodeFromString(snapshotJson), serverObservedAt, serverUnavailable),
+        download.id, json.decodeFromString(download.taskJson), StoredOfflineMapper.source(source = json.decodeFromString<StoredDownloadSource>(download.sourceJson)),
+        json.decodeFromString(download.probeJson), OfflineMedia(snapshot(json = snapshotJson), serverObservedAt, serverUnavailable),
         download.relativeMediaPath, LocalMediaState.valueOf(download.localMediaState), download.createdAt, download.updatedAt, download.revision,
     )
-    private fun MediaEntity.model() = OfflineMedia(json.decodeFromString<EmbyItem>(snapshotJson), serverObservedAt, serverUnavailable)
+    private fun MediaEntity.model() = OfflineMedia(snapshot(json = snapshotJson), serverObservedAt, serverUnavailable)
     private fun PlaybackEntity.model() = OfflinePlayback(OfflineMediaKey(OfflineAccountKey(serverId, userId), itemId),
-        positionTicks, played, revision, acknowledgedRevision, serverBaselineJson?.let { json.decodeFromString<EmbyUserData>(it) }, updatedAt)
+        EmbyModelMapper.duration(ticks = positionTicks), played, revision, acknowledgedRevision, baseline(json = serverBaselineJson), updatedAt)
+
+    // Item snapshots and sync baselines are stored in Emby's JSON shape, as earlier versions wrote them.
+    private fun snapshot(json: String): EmbyItem = EmbyModelMapper.item(item = this.json.decodeFromString<EmbyItemDto>(json))
+    private fun baseline(json: String?): EmbyUserData? = json?.let { EmbyModelMapper.userData(userData = this.json.decodeFromString<EmbyUserDataDto>(it)) }
 
     private fun validateItem(key: OfflineMediaKey, item: EmbyItem) {
-        require(item.id == key.itemId && (item.serverId == null || item.serverId == key.account.serverId)) { "Media identity does not match." }
+        // The server id was checked against the account when the item was read from the server.
+        require(item.id == key.itemId) { "Media identity does not match." }
     }
     private fun validateProbe(probe: DownloadProbe) { require(probe.totalBytes == null || probe.totalBytes > 0) }
     private fun validateUserData(data: EmbyUserData) {
-        require(data.playbackPositionTicks >= 0 && (data.playCount == null || data.playCount >= 0))
+        require(!data.playbackPosition.isNegative() && (data.playCount == null || data.playCount >= 0))
     }
     private fun nextRevision(revision: Long): Long {
         check(revision < Long.MAX_VALUE) { "Revision exhausted." }

@@ -17,6 +17,7 @@ import app.deference.embycl.domain.repository.DownloadEnvironment
 import app.deference.embycl.domain.repository.EmbyRepository
 import kotlinx.coroutines.flow.Flow
 import org.koin.core.annotation.Single
+import kotlin.time.Duration
 
 /**
  * Sends each catalogue call to the server of the signed-in account: its plugin
@@ -163,13 +164,13 @@ internal class CatalogRouter(
 
     override suspend fun reportPlayback(
         request: EmbyPlaybackRequest,
-        positionTicks: Long,
+        position: Duration,
         event: EmbyPlaybackEvent,
         isPaused: Boolean,
     ) {
         pluginAccount() ?: return emby.reportPlayback(
             request = request,
-            positionTicks = positionTicks,
+            position = position,
             event = event,
             isPaused = isPaused,
         )

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 @KoinViewModel
@@ -94,7 +95,7 @@ internal class EmbyPlayerViewModel(
             if (reportedSession != update.request.sessionId) {
                 repository.reportPlayback(
                     request = update.request,
-                    positionTicks = milliseconds * 10_000L,
+                    position = milliseconds.milliseconds,
                     event = EmbyPlaybackEvent.Started,
                     isPaused = update.position.paused,
                 )
@@ -102,7 +103,7 @@ internal class EmbyPlayerViewModel(
             }
             repository.reportPlayback(
                 request = update.request,
-                positionTicks = milliseconds * 10_000L,
+                position = milliseconds.milliseconds,
                 event = if (update.finished) EmbyPlaybackEvent.Stopped else EmbyPlaybackEvent.Progress,
                 isPaused = update.position.paused,
             )

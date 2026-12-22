@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.core.utils.Log
 import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.ui.Screen
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.DESKTOP
@@ -75,7 +76,7 @@ fun LibraryContent(
 				EmptyState("Nothing here", "This library does not contain any visible media.")
 			} else {
 				val configuration = LocalDeviceConfiguration.current
-				val isEpisodes = result.items.any { it.type == "Episode" }
+				val isEpisodes = result.items.any { it.kind == ItemKind.EPISODE }
 				val sectionHeading = if (isEpisodes) "Episodes" else "Browse collection"
 				val columns = if (isEpisodes) {
 					Log.i("LibraryScreen"){ "Configs---> $configuration " }

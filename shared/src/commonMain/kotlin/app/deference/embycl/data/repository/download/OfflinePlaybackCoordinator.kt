@@ -42,7 +42,7 @@ class OfflinePlaybackCoordinator(
                 val id = Uuid.random().toString()
                 val updates = Channel<Update>(capacity = Channel.UNLIMITED)
                 pending.value = Pending(id = id, updates = updates)
-                _request.value = LocalPlaybackRequest(id, key, row.id, row.media.item.name, media, subtitles, previous.positionTicks / 10_000)
+                _request.value = LocalPlaybackRequest(id, key, row.id, row.media.item.name, media, subtitles, previous.position.inWholeMilliseconds)
                 var revision = previous.revision
                 var played = previous.played
                 var conflict = false
@@ -57,7 +57,7 @@ class OfflinePlaybackCoordinator(
                             val current = repository.savePlaybackIfUnchanged(
                                 key = key.mediaKey(),
                                 expectedRevision = revision,
-                                positionTicks = progress.positionTicks,
+                                position = progress.position,
                                 played = progress.played,
                             )
                             if (current == null) conflict = true

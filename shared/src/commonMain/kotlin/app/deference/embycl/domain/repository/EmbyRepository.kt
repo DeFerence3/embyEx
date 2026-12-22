@@ -11,6 +11,7 @@ import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlin.time.Duration
 
 interface EmbyRepository {
     val changes: Flow<Unit> get() = emptyFlow()
@@ -33,7 +34,7 @@ interface EmbyRepository {
     /** Caller owns ordering. Returns only after the server accepts the report. */
     suspend fun reportPlayback(
         request: EmbyPlaybackRequest,
-        positionTicks: Long,
+        position: Duration,
         event: EmbyPlaybackEvent,
         isPaused: Boolean = false,
     )

@@ -1,8 +1,9 @@
 package app.deference.embycl.data.repository.download
 
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyMediaSource
-import app.deference.embycl.domain.model.EmbyMediaStream
+import app.deference.embycl.data.remote.emby.EmbyItemDto
+import app.deference.embycl.data.remote.emby.EmbyMediaSourceDto
+import app.deference.embycl.data.remote.emby.EmbyMediaStreamDto
+import app.deference.embycl.data.remote.emby.EmbyModelMapper
 import app.deference.embycl.domain.model.EmbyUser
 import app.deference.embycl.domain.model.PublicSystemInfo
 import app.deference.embycl.domain.model.download.*
@@ -77,7 +78,7 @@ class EmbyDownloadSourceResolver(
             reject(DownloadRejection.ACCESS_DENIED)
         }
 
-        val item = metadata<EmbyItem>(connection, "Users", connection.userId, "Items", itemId)
+        val item = metadata<EmbyItemDto>(connection, "Users", connection.userId, "Items", itemId)
         if (item.id != itemId) reject(DownloadRejection.INVALID_RESPONSE)
         if (item.serverId != null && item.serverId != connection.serverId) reject(DownloadRejection.WRONG_SERVER)
         if (item.canDownload == false) reject(DownloadRejection.ACCESS_DENIED)
@@ -97,10 +98,10 @@ class EmbyDownloadSourceResolver(
                 ?: reject(DownloadRejection.UNSUPPORTED_SOURCE)
         } else {
             if (sources.isEmpty()) reject(DownloadRejection.UNSUPPORTED_SOURCE)
-            if (sources.size > 1) return DownloadResolution.ChooseSource(item, sources)
+            if (sources.size > 1) return DownloadResolution.ChooseSource(EmbyModelMapper.item(item = item), sources)
             sources.single()
         }
-        return DownloadResolution.Ready(item, selected, probe(connection, selected))
+        return DownloadResolution.Ready(EmbyModelMapper.item(item = item), selected, probe(connection, selected))
     }
 
     private suspend inline fun <reified T> metadata(
@@ -161,7 +162,7 @@ class EmbyDownloadSourceResolver(
         }
     }
 
-    private fun EmbyMediaSource.toDownloadSource(connection: DownloadConnection, item: EmbyItem): DownloadSource? {
+    private fun EmbyMediaSourceDto.toDownloadSource(connection: DownloadConnection, item: EmbyItemDto): DownloadSource? {
         val sourceId = id?.takeIf { it.isNotBlank() } ?: return null
         // V1 handles finite originals stored on the Emby server, not live/channel/remote streams.
         if (protocol != "File" || (type != null && type != "Default") || isRemote ||
@@ -174,16 +175,17 @@ class EmbyDownloadSourceResolver(
             name = name,
             container = extension,
             sizeBytes = size,
-            runTimeTicks = runTimeTicks ?: item.runTimeTicks,
-            streams = mediaStreams,
+            runtime = (runTimeTicks ?: item.runTimeTicks)?.let { EmbyModelMapper.duration(ticks = it) },
+            streams = mediaStreams.map { EmbyModelMapper.stream(stream = it) },
             // Item-level streams may belong to a different source; never mix them in.
             subtitles = mediaStreams.filter { it.type == "Subtitle" }.map(::subtitle),
         )
     }
 
-    private fun subtitle(stream: EmbyMediaStream): DownloadSubtitle {
+    private fun subtitle(stream: EmbyMediaStreamDto): DownloadSubtitle {
+        val mapped = EmbyModelMapper.stream(stream = stream)
         if (stream.isExternal == false && stream.isExternalUrl != true) {
-            return DownloadSubtitle(stream, SubtitleAvailability.EMBEDDED)
+            return DownloadSubtitle(mapped, SubtitleAvailability.EMBEDDED)
         }
         val format = when (stream.codec?.lowercase()) {
             "subrip", "srt" -> "srt"
@@ -195,8 +197,8 @@ class EmbyDownloadSourceResolver(
         return if (stream.isExternal == true && stream.isExternalUrl != true &&
             stream.isTextSubtitleStream != false && stream.supportsExternalStream != false &&
             stream.index != null && stream.index >= 0 && format != null) {
-            DownloadSubtitle(stream, SubtitleAvailability.SEPARATE_FILE, format)
-        } else DownloadSubtitle(stream, SubtitleAvailability.UNSUPPORTED)
+            DownloadSubtitle(mapped, SubtitleAvailability.SEPARATE_FILE, format)
+        } else DownloadSubtitle(mapped, SubtitleAvailability.UNSUPPORTED)
     }
 
     private fun checkStatus(response: HttpResponse, allowed: Set<Int>) {

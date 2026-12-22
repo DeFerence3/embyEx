@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.core.utils.asRuntime
+import app.deference.embycl.domain.model.ArtworkKind
 import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.ui.core.animateWithHover
 import coil3.compose.AsyncImage
@@ -75,7 +76,7 @@ fun MediaCard(item: EmbyItem, modifier: Modifier = Modifier, onClick: () -> Unit
 		}
 		Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
 			Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-			item.subtitle()?.let {
+			item.cardSubtitle()?.let {
 				Text(
 					it, maxLines = 1, overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -113,14 +114,14 @@ private fun EpisodeListItem(item: EmbyItem, onClick: () -> Unit, modifier: Modif
 					overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.titleSmall
 				)
-				item.subtitle()?.let { Text(
+				item.cardSubtitle()?.let { Text(
 					text = it,
 					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
 					style = MaterialTheme.typography.bodySmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant
 				) }
-				item.runTimeTicks?.asRuntime()?.let { Text(
+				item.runtime?.asRuntime()?.let { Text(
 					text = it,
 					style = MaterialTheme.typography.labelSmall,
 					color = MaterialTheme.colorScheme.primary
@@ -180,7 +181,8 @@ fun LibraryCard(item: EmbyItem, onClick: () -> Unit) {
 
 @Composable
 fun Poster(item: EmbyItem, modifier: Modifier = Modifier, backdrop: Boolean = false) {
-	val url = item.imageUrl(if (backdrop) "Backdrop" else "Primary") ?: item.imageUrl("Primary")
+	val url = item.artwork[if (backdrop) ArtworkKind.BACKDROP else ArtworkKind.PRIMARY]?.url(maxWidth = 600)
+		?: item.artwork[ArtworkKind.PRIMARY]?.url(maxWidth = 600)
 	Box(
 		modifier = modifier
 			.fillMaxSize()

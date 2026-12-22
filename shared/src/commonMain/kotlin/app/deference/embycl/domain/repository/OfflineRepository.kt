@@ -4,6 +4,7 @@ import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.EmbyUserData
 import app.deference.embycl.domain.model.download.*
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
 
 /** Explicit identity keeps background operations independent of mutable Session state. */
 interface OfflineRepository {
@@ -30,9 +31,9 @@ interface OfflineRepository {
     suspend fun removeDownloadAfterFileDeletion(key: DownloadKey, expected: DownloadVersion): Boolean
 
     /** Save local progress and coalesce the latest sync intent in the same transaction. */
-    suspend fun savePlayback(key: OfflineMediaKey, positionTicks: Long, played: Boolean): OfflinePlayback
+    suspend fun savePlayback(key: OfflineMediaKey, position: Duration, played: Boolean): OfflinePlayback
     /** Reject a late player result if another session/edit has changed local progress. */
-    suspend fun savePlaybackIfUnchanged(key: OfflineMediaKey, expectedRevision: Long, positionTicks: Long, played: Boolean): OfflinePlayback?
+    suspend fun savePlaybackIfUnchanged(key: OfflineMediaKey, expectedRevision: Long, position: Duration, played: Boolean): OfflinePlayback?
     /** Accept only a newer acknowledgement <= the local revision; retain/rebase any newer edit. */
     suspend fun acknowledgePlayback(key: OfflineMediaKey, revision: Long, serverState: EmbyUserData): Boolean
 

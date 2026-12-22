@@ -4,11 +4,14 @@ import app.deference.embycl.core.networking.DONT_INTERCEPT
 import app.deference.embycl.core.session.Session
 import app.deference.embycl.core.utils.NetworkUtils.safeApiCall
 import app.deference.embycl.core.utils.buildUrl
+import app.deference.embycl.domain.model.ArtworkKind
 import app.deference.embycl.domain.model.EmbyHome
 import app.deference.embycl.domain.model.EmbyItem
 import app.deference.embycl.domain.model.EmbyItemsResult
 import app.deference.embycl.domain.model.EmbyPlaybackEvent
 import app.deference.embycl.domain.model.EmbyPlaybackItem
+import app.deference.embycl.data.remote.emby.EmbyItemDto
+import app.deference.embycl.data.remote.emby.EmbyItemsResultDto
 import app.deference.embycl.data.remote.emby.EmbyModelMapper
 import app.deference.embycl.data.remote.emby.EmbyPlaybackReport
 import app.deference.embycl.data.remote.emby.EmbySystemInfo
@@ -37,6 +40,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import org.koin.core.annotation.Single
+import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 @Single(binds = [RemoteEmbyRepository::class])
@@ -135,7 +139,7 @@ class RemoteEmbyRepository(
 				"EnableUserData" to "true",
 				"ImageTypeLimit" to "1",
 			).forEach { (key, value) -> parameter(key, value) }
-		}.body<EmbyItemsResult>()
+		}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }
 	}.items
 
 	private suspend fun resume(startIndex: Int): EmbyItemsResult {
@@ -150,7 +154,7 @@ class RemoteEmbyRepository(
 					"EnableUserData" to "true",
 					"ImageTypeLimit" to "1",
 				).forEach { (key, value) -> parameter(key, value) }
-			}.body<EmbyItemsResult>()
+			}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }
 		}
 		return result
 	}
@@ -168,7 +172,7 @@ class RemoteEmbyRepository(
 					"EnableUserData" to "true",
 					"ImageTypeLimit" to "1",
 				).forEach { (key, value) -> parameter(key, value) }
-			}.body<List<EmbyItem>>()
+			}.body<List<EmbyItemDto>>().map { EmbyModelMapper.item(item = it) }
 		}
 		return HomeSectionResult.Loaded(
 			items = items,
@@ -192,7 +196,7 @@ class RemoteEmbyRepository(
 					"EnableUserData" to "true",
 					"ImageTypeLimit" to "1",
 				).forEach { (key, value) -> parameter(key, value) }
-			}.body<EmbyItemsResult>()
+			}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }
 		}
 		return HomeSectionResult.Loaded(
 			items = result.items,
@@ -211,7 +215,7 @@ class RemoteEmbyRepository(
 	override suspend fun libraries(): List<EmbyItem> = safeApiCall {
 		httpClient.get("/Users/${Session.userId}/Views") {
 			parameter("IncludeExternalContent", false)
-		}.body<EmbyItemsResult>().items
+		}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }.items
 	}
 	
 	override suspend fun items(
@@ -230,7 +234,7 @@ class RemoteEmbyRepository(
 					"EnableUserData" to "true",
 					"ImageTypeLimit" to "1",
 				).forEach { (name, value) -> parameter(name, value) }
-			}.body<EmbyItemsResult>()
+			}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }
 		}
 	}
 	
@@ -248,7 +252,7 @@ class RemoteEmbyRepository(
 					"EnableUserData" to "true",
 					"ImageTypeLimit" to "1",
 				).forEach { (name, value) -> parameter(name, value) }
-			}.body<EmbyItemsResult>()
+			}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }
 		}.items
 	}
 	
@@ -256,7 +260,8 @@ class RemoteEmbyRepository(
 		return safeApiCall {
 			httpClient
 				.get("/Users/${Session.userId}/Items/${id}")
-				.body<EmbyItem>()
+				.body<EmbyItemDto>()
+				.let { EmbyModelMapper.item(item = it) }
 		}
 	}
 	
@@ -287,12 +292,12 @@ class RemoteEmbyRepository(
                     id = entry.id,
                     title = entry.name,
                     url = streamUrl(item = entry),
-                    positionMs = (entry.userData?.playbackPositionTicks ?: 0L).coerceAtLeast(0L) / 10_000L,
-                    artworkUrl = entry.imageUrl(type = "Backdrop", maxWidth = 1280)
-                        ?: entry.imageUrl(type = "Primary", maxWidth = 1280),
+                    positionMs = entry.userData?.playbackPosition?.inWholeMilliseconds ?: 0L,
+                    artworkUrl = entry.artwork[ArtworkKind.BACKDROP]?.url(maxWidth = 1280)
+                        ?: entry.artwork[ArtworkKind.PRIMARY]?.url(maxWidth = 1280),
                     episodeLabel = entry.episodeLabel(),
                     seriesName = entry.seriesName.takeIf { entry.isEpisode() },
-                    durationMs = entry.runTimeTicks?.let { it / 10_000L },
+                    durationMs = entry.runtime?.inWholeMilliseconds,
                 )
             },
             selectedIndex = playlist.indexOfFirst { it.id == item.id },
@@ -327,7 +332,7 @@ class RemoteEmbyRepository(
 						"EnableUserData" to "true",
 						"ImageTypeLimit" to "1",
 					).forEach { (name, value) -> parameter(name, value) }
-				}.body<EmbyItemsResult>()
+				}.body<EmbyItemsResultDto>().let { EmbyModelMapper.page(result = it) }
 			}.items
 			// AdjacentTo returns [previous, current, next]; only a next one in another season is new.
 			adjacent.dropWhile { it.id != last.id }.drop(n = 1).firstOrNull()
@@ -379,7 +384,7 @@ class RemoteEmbyRepository(
 	
     override suspend fun reportPlayback(
         request: EmbyPlaybackRequest,
-        positionTicks: Long,
+        position: Duration,
         event: EmbyPlaybackEvent,
         isPaused: Boolean,
     ) {
@@ -387,7 +392,7 @@ class RemoteEmbyRepository(
             request.accessToken == Session.accessToken) { "Playback account changed." }
         val report = EmbyPlaybackReport(
             itemId = request.item.id,
-            positionTicks = positionTicks.coerceAtLeast(minimumValue = 0L),
+            positionTicks = EmbyModelMapper.ticks(duration = position),
             playSessionId = request.sessionId,
             isPaused = isPaused,
         )

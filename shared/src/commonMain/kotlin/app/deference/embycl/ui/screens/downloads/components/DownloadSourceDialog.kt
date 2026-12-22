@@ -29,6 +29,12 @@ import androidx.compose.ui.window.DialogProperties
 import app.deference.embycl.domain.model.download.DownloadKey
 import app.deference.embycl.domain.model.download.DownloadSource
 import app.deference.embycl.domain.model.download.SubtitleAvailability
+import app.deference.embycl.domain.model.StreamKind
+import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.media_stream_audio
+import embyex.shared.generated.resources.media_stream_subtitle
+import embyex.shared.generated.resources.media_stream_video
+import org.jetbrains.compose.resources.stringResource
 import app.deference.embycl.ui.screens.downloads.formatDownloadBytes
 import kotlinx.serialization.json.Json
 
@@ -160,12 +166,12 @@ fun DownloadSourceDialog(
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     source.streams.filter {
-                                        it.type == "Video" || it.type == "Audio"
+                                        it.kind == StreamKind.VIDEO || it.kind == StreamKind.AUDIO
                                     }.forEach { stream ->
                                         Text(
                                             text = stream.displayTitle
                                                 ?: listOfNotNull(
-                                                    stream.type,
+                                                    streamKindLabel(kind = stream.kind),
                                                     stream.codec,
                                                     stream.language,
                                                 ).joinToString(" · "),
@@ -229,4 +235,12 @@ fun DownloadSourceDialog(
             }
         }
     }
+}
+
+@Composable
+private fun streamKindLabel(kind: StreamKind): String? = when (kind) {
+    StreamKind.VIDEO -> stringResource(resource = Res.string.media_stream_video)
+    StreamKind.AUDIO -> stringResource(resource = Res.string.media_stream_audio)
+    StreamKind.SUBTITLE -> stringResource(resource = Res.string.media_stream_subtitle)
+    StreamKind.UNKNOWN -> null
 }

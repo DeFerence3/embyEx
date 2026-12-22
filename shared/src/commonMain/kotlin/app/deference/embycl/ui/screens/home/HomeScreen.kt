@@ -75,7 +75,7 @@ fun HomeContent(
 		backStack.openItem(
 			id = card.id,
 			name = card.title,
-			type = card.type,
+			kind = card.itemKind,
 			isFolder = card.isFolder
 		)
 	}

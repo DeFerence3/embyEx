@@ -10,6 +10,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.koin.core.annotation.Single
+import kotlin.time.Duration
 
 /**
  * EmbyEx's own "hide from Continue watching", for plugins without
@@ -25,7 +26,7 @@ internal class HiddenFromResumeStore {
         valueSerializer = Long.serializer(),
     )
 
-    /** Hidden item ids with the resume position, in ticks, they had when hidden. */
+    /** Hidden item ids with the resume position, in whole milliseconds, they had when hidden. */
     suspend fun hidden(account: OfflineAccountKey): Map<String, Long> {
         val stored = Session.preferences.observeString(key = key(account = account)).first() ?: return emptyMap()
         return try {
@@ -43,10 +44,10 @@ internal class HiddenFromResumeStore {
     suspend fun hide(
         account: OfflineAccountKey,
         itemId: String,
-        positionTicks: Long,
+        position: Duration,
     ) = update(account = account) { hidden ->
         // Re-adding moves the item to the end, so the oldest entries go first when full.
-        (hidden - itemId + (itemId to positionTicks)).entries
+        (hidden - itemId + (itemId to position.inWholeMilliseconds)).entries
             .toList()
             .takeLast(n = MAX_ITEMS)
             .associate { it.key to it.value }
