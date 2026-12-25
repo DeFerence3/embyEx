@@ -17,8 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.deference.embycl.Platforms
 import app.deference.embycl.domain.model.download.DownloadSource
 import app.deference.embycl.domain.model.home.HomeCardSize
+import app.deference.embycl.getPlatform
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.LocalNavigator
@@ -26,7 +28,6 @@ import app.deference.embycl.ui.screens.downloads.components.DownloadSourceDialog
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuDropDown
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuSheet
 import app.deference.embycl.ui.screens.home.components.HomeFilmstrip
-import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.home.components.HomeFullStateView
 import app.deference.embycl.ui.screens.home.components.HomeLayout
 import app.deference.embycl.ui.screens.home.components.HomeServerPickerDialog
@@ -35,6 +36,7 @@ import app.deference.embycl.ui.screens.home.components.HomeSkeleton
 import app.deference.embycl.ui.screens.home.components.HomeSpotlight
 import app.deference.embycl.ui.screens.home.components.HomeStatusCallout
 import app.deference.embycl.ui.screens.home.components.homeMenuEntries
+import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.home.components.title
 import app.deference.embycl.ui.screens.home.model.HomeCardUi
 import app.deference.embycl.ui.screens.home.model.HomeNotice
@@ -158,6 +160,7 @@ fun HomeContent(
 		isRefreshing = state.isRefreshing,
 		onRefresh = { onAction(HomeAction.Refresh) },
 		modifier = modifier.fillMaxSize(),
+		enabled = getPlatform().platform != Platforms.JVM
 	) {
 		LazyColumn(modifier = Modifier.fillMaxSize()) {
 			when {

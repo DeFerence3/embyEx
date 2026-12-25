@@ -1,10 +1,10 @@
 package app.deference.embycl.ui.screens.plugins.components
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import app.deference.embycl.ui.core.components.dialog.PlayerAlertDialog
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.plugins_cancel
 import embyex.shared.generated.resources.plugins_switch_body
@@ -21,7 +21,7 @@ internal fun AccountSwitchDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AlertDialog(
+    PlayerAlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
         title = {

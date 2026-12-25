@@ -2,12 +2,12 @@ package app.deference.embycl.ui.core.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import app.deference.embycl.ui.core.components.dialog.PlayerAlertDialog
 
 @Composable
 fun SignOutConfirmationDialog(
@@ -15,7 +15,7 @@ fun SignOutConfirmationDialog(
 	onConfirm: () -> Unit,
 	onDismiss: () -> Unit,
 ) {
-	AlertDialog(
+	PlayerAlertDialog(
 		onDismissRequest = onDismiss,
 		icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
 		title = { Text("Sign out?") },

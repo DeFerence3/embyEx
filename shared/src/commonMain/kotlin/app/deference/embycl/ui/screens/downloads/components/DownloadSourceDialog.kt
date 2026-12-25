@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -24,19 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import app.deference.embycl.domain.model.StreamKind
 import app.deference.embycl.domain.model.download.DownloadKey
 import app.deference.embycl.domain.model.download.DownloadSource
 import app.deference.embycl.domain.model.download.SubtitleAvailability
-import app.deference.embycl.domain.model.StreamKind
+import app.deference.embycl.ui.core.components.dialog.PlayerDialog
+import app.deference.embycl.ui.screens.downloads.formatDownloadBytes
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.media_stream_audio
 import embyex.shared.generated.resources.media_stream_subtitle
 import embyex.shared.generated.resources.media_stream_video
-import org.jetbrains.compose.resources.stringResource
-import app.deference.embycl.ui.screens.downloads.formatDownloadBytes
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.stringResource
 
 /** Selection uses the complete source key, never the display name or list position. */
 @Composable
@@ -53,20 +51,16 @@ fun DownloadSourceDialog(
     val selected = sources.singleOrNull {
         it.key == selectedKey
     }
-    Dialog(
+    PlayerDialog(
         onDismissRequest = {
             if (!isSubmitting) onDismiss()
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-        ),
+        }
     ) {
         Surface(
             modifier = Modifier
                 .padding(16.dp)
                 .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .fillMaxHeight(0.9f),
+                .fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
         ) {
             Column(
@@ -76,7 +70,6 @@ fun DownloadSourceDialog(
             ) {
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f)
                         .selectableGroup()
                         .testTag("download-source-list"),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

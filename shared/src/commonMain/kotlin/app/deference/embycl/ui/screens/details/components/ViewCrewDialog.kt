@@ -10,16 +10,8 @@ internal fun ViewCrewDialog(
     person: PersonUi,
     onDismiss: () -> Unit,
 ) {
-/*    val tileWidth = when (LocalDeviceConfiguration.current) {
-        DeviceConfiguration.MOBILE_PORTRAIT -> 240
-        DeviceConfiguration.MOBILE_LANDSCAPE -> 240
-        DeviceConfiguration.TABLET_PORTRAIT -> 240
-        DeviceConfiguration.TABLET_LANDSCAPE -> 240
-        DeviceConfiguration.DESKTOP -> 240
-    }.dp*/
-
     PlayerDialog(
-        onDismiss = onDismiss
+        onDismissRequest = onDismiss
     ){
         PersonTile(
             person = person,

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,6 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.domain.model.plugin.Plugin
 import app.deference.embycl.domain.model.plugin.PluginStatus
+import app.deference.embycl.ui.core.components.dialog.PlayerAlertDialog
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.plugins_cancel
 import embyex.shared.generated.resources.plugins_review_body
@@ -37,7 +37,7 @@ internal fun ApprovePluginDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AlertDialog(
+    PlayerAlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
         title = {

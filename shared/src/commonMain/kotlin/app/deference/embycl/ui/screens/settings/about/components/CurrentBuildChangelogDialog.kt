@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -17,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.deference.embycl.ui.core.components.dialog.PlayerAlertDialog
 import app.deference.embycl.ui.core.markdown.MarkDownPage
 import app.deference.embycl.ui.screens.settings.about.ChangelogState
 import embyex.shared.generated.resources.Res
@@ -39,7 +39,7 @@ internal fun CurrentBuildChangelogDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AlertDialog(
+    PlayerAlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
         icon = {
