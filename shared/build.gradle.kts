@@ -117,6 +117,8 @@ kotlin {
 			implementation(libs.haze)
 			implementation(libs.haze.blur)
 			implementation(libs.haze.materials)
+
+			implementation(libs.reorderable)
 		}
 		
 		commonTest.dependencies{

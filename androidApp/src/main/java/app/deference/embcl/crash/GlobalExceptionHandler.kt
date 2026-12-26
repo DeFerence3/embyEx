@@ -6,7 +6,6 @@ package app.deference.embcl.crash
 
 import android.content.Context
 import android.content.Intent
-import app.deference.embycl.core.utils.Log
 import kotlin.system.exitProcess
 
 class GlobalExceptionHandler(
@@ -15,7 +14,7 @@ class GlobalExceptionHandler(
 ) : Thread.UncaughtExceptionHandler {
 
     override fun uncaughtException(t: Thread, e: Throwable) {
-		Log.i("GlobalExceptionHandler"){ "CatchingException---> ${e.message}" }
+		e.printStackTrace()
         val intent = Intent(context, activity)
 			.apply {
 				addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

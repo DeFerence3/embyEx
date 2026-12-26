@@ -1,5 +1,12 @@
+/*
+ * Copyright (c) 2026 Abhishek Krishnan T R aka Deference. All rights reserved.
+ */
+
 package app.deference.embycl.ui.screens.settings.home.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -26,23 +36,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.deference.embycl.domain.model.home.HomeCardSize
 import app.deference.embycl.domain.model.home.HomeLayoutSync
 import app.deference.embycl.domain.model.home.HomeTop
 import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.components.DetailTopBar
 import app.deference.embycl.ui.core.components.ExpressiveLoading
-import app.deference.embycl.ui.core.focusRing
 import app.deference.embycl.ui.core.components.InfoHeader
-import app.deference.embycl.ui.screens.settings.components.SettingsChoiceGroup
 import app.deference.embycl.ui.core.components.ItemPosition
+import app.deference.embycl.ui.core.focusRing
+import app.deference.embycl.ui.screens.settings.components.SettingsChoiceGroup
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsAction
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsState
 import embyex.shared.generated.resources.Res
@@ -64,6 +80,8 @@ import embyex.shared.generated.resources.home_notice_layout_reset
 import embyex.shared.generated.resources.home_notice_undo_hint
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Edit Home as a Settings page: one centred column (max 680 dp) at every window size, like the rest of Settings.
@@ -122,17 +140,39 @@ internal fun HomeLayoutSettingsContent(
     }
 }
 
+@OptIn(ExperimentalFoundationStyleApi::class)
 @Composable
 private fun LayoutList(
     state: HomeLayoutSettingsState,
     onAction: (HomeLayoutSettingsAction) -> Unit,
 ) {
+    val hapticFeedback = LocalHapticFeedback.current
+    val lazyListState = rememberLazyListState()
+    var list by remember{ mutableStateOf(state.rows) }
+    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        list = list.toMutableList().apply {
+            val fromIndex = (from.index - 5).coerceIn(0,list.size-1)
+            val toIndex = (to.index - 5).coerceIn(0,list.size-1)
+            val element = removeAt(fromIndex)
+            add(toIndex, element)
+            val up = fromIndex > toIndex
+            onAction(
+                HomeLayoutSettingsAction.MoveSection(
+                    key = element.key,
+                    up = up,
+                ),
+            )
+        }
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    }
+
     LazyColumn(
         modifier = Modifier
             .widthIn(max = 680.dp)
             .fillMaxSize(),
         contentPadding = PaddingValues(all = 20.dp),
         verticalArrangement = Arrangement.spacedBy(space = 3.dp),
+        state = lazyListState
     ) {
         item(key = "preview") {
             HomeLayoutPreview(
@@ -185,27 +225,41 @@ private fun LayoutList(
                 ),
             )
         }
+
         itemsIndexed(
-            items = state.rows,
+            items = list,
             key = { _, row -> row.key },
         ) { index, row ->
-            HomeLayoutSectionRow(
-                row = row,
-                shape = ItemPosition.of(
-                    index = index,
-                    lastIndex = state.rows.lastIndex,
-                ).shape,
-                onToggle = { onAction(HomeLayoutSettingsAction.ToggleSection(key = row.key)) },
-                onMove = { up ->
-                    onAction(
-                        HomeLayoutSettingsAction.MoveSection(
-                            key = row.key,
-                            up = up,
-                        ),
-                    )
-                },
-                modifier = Modifier.animateItem(),
-            )
+            ReorderableItem(reorderableLazyListState,row.key){ isDragging ->
+                val scale by animateFloatAsState(
+                    targetValue = if (isDragging) 1.08f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "dragScale"
+                )
+                HomeLayoutSectionRow(
+                    row = row,
+                    shape = ItemPosition.of(
+                        index = index,
+                        lastIndex = list.lastIndex,
+                    ).shape,
+                    onToggle = { onAction(HomeLayoutSettingsAction.ToggleSection(key = row.key)) },
+                    modifier = Modifier
+                        .zIndex(if (isDragging) 100f else 0f) // draw above all
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                    onDragStarted = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    },
+                    onDragStopped = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                    },
+                )
+            }
         }
         item(key = "reset") {
             OutlinedButton(
