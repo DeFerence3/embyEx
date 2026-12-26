@@ -7,9 +7,11 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideIn
 import androidx.compose.animation.slideOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -18,7 +20,12 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.core.nav.Navigator
-import app.deference.embycl.ui.screens.player.EmbyPlayerScreen
+import app.deference.embycl.ui.screens.player.PlayerScreen
+import app.deference.embycl.ui.screens.settings.SettingsPageScreen
+import app.deference.embycl.ui.screens.settings.SettingsScreen
+import app.deference.embycl.ui.screens.settings.rememberSettingsSceneStrategy
+import app.deference.embycl.ui.screens.settings.settingsDetailPane
+import app.deference.embycl.ui.screens.settings.settingsListPane
 
 @Composable
 fun EmbyExNav(navigator: Navigator) {
@@ -38,21 +45,28 @@ fun EmbyExNav(navigator: Navigator) {
 		)
 	
 	val popupTransition = popupEnterTransition togetherWith popupExitTransition
+	val settingsSceneStrategy = rememberSettingsSceneStrategy()
 	
 	CompositionLocalProvider(LocalNavigator provides navigator) {
+		// The background fills the gap between two panes, which no entry draws.
 		NavDisplay(
 			backStack = navigator.backStack,
+			modifier = Modifier.background(color = MaterialTheme.colorScheme.background),
 			entryDecorators = listOf(
 				rememberSaveableStateHolderNavEntryDecorator(),
 				rememberViewModelStoreNavEntryDecorator(),
 			),
+			sceneStrategies = listOf(settingsSceneStrategy),
 			onBack = { navigator.goBack() },
 			entryProvider = { key ->
-				val metadata = if(key is EmbyPlayerScreen){
-					NavDisplay.transitionSpec { popupTransition } +
-					NavDisplay.popTransitionSpec { popupTransition }+
-					NavDisplay.predictivePopTransitionSpec { _ -> popupTransition }
-				} else emptyMap()
+				val metadata = when (key) {
+					is PlayerScreen -> NavDisplay.transitionSpec { popupTransition } +
+						NavDisplay.popTransitionSpec { popupTransition } +
+						NavDisplay.predictivePopTransitionSpec { _ -> popupTransition }
+					SettingsScreen -> settingsListPane()
+					is SettingsPageScreen -> settingsDetailPane()
+					else -> emptyMap()
+				}
 				
 				NavEntry(
 					key = key,

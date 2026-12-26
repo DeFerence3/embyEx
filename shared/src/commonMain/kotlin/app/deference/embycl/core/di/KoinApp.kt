@@ -8,7 +8,8 @@ import org.koin.core.annotation.KoinApplication
 		DomainModule::class,
 		UiModule::class,
 		NetworkModule::class,
-		CoreModule::class
+		CoreModule::class,
+		CoroutineModule::class,
 	]
 )
 class KoinApp

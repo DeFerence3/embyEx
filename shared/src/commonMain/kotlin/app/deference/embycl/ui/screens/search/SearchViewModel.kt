@@ -2,7 +2,7 @@ package app.deference.embycl.ui.screens.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -16,7 +16,7 @@ import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
 @KoinViewModel
-class SearchViewModel(private val repository: EmbyRepository) : ViewModel() {
+class SearchViewModel(private val repository: MediaRepository) : ViewModel() {
 	
 	private val _state = MutableStateFlow(SearchState())
 	val state = _state.asStateFlow()

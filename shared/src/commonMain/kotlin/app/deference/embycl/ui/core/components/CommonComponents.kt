@@ -39,14 +39,32 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.details_back
+import org.jetbrains.compose.resources.stringResource
 
+/** [onBack] is null when there is nowhere to go back to, such as a page shown beside its list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailTopBar(title: String, onBack: () -> Unit) {
+fun DetailTopBar(title: String, onBack: (() -> Unit)?) {
 	TopAppBar(
-		title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+		title = {
+			Text(
+				text = title,
+				modifier = Modifier.semantics { heading() },
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		},
 		navigationIcon = {
-			IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+			if (onBack != null) {
+				IconButton(onClick = onBack) {
+					Icon(
+						imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+						contentDescription = stringResource(resource = Res.string.details_back),
+					)
+				}
+			}
 		},
 	)
 }

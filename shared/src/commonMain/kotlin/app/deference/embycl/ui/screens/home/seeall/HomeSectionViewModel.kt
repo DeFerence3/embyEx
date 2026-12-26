@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionResult
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +18,7 @@ import org.koin.core.annotation.KoinViewModel
 @KoinViewModel
 class HomeSectionViewModel(
     @InjectedParam private val key: String,
-    private val repository: EmbyRepository,
+    private val repository: MediaRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeSectionState())

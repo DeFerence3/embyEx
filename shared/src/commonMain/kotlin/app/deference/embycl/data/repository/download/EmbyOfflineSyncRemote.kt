@@ -1,6 +1,7 @@
 package app.deference.embycl.data.repository.download
 
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.data.remote.emby.EmbyItemDto
+import app.deference.embycl.data.remote.emby.EmbyModelMapper
 import app.deference.embycl.domain.model.download.*
 import app.deference.embycl.domain.repository.*
 import io.ktor.client.HttpClient
@@ -19,23 +20,25 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
     private val connector: OfflineServerConnector) : OfflineSyncRemote {
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun read(connection: DownloadConnection, itemId: String): OfflineRemoteMedia = bounded {
-        verify(connection)
-        val body = response(DownloadRequests.metadata(connection, "Users", connection.userId, "Items", itemId))
+    override suspend fun read(connection: AccountConnection, itemId: String): OfflineRemoteMedia = bounded {
+        val emby = emby(connection)
+        verify(emby)
+        val body = response(DownloadRequests.metadata(emby, "Users", emby.userId, "Items", itemId))
         val root = json.parseToJsonElement(body).jsonObject
-        val item = json.decodeFromJsonElement<EmbyItem>(root)
+        val item = json.decodeFromJsonElement<EmbyItemDto>(root)
         if (item.id != itemId || (item.serverId != null && item.serverId != connection.serverId)) fail(OfflineSyncFailure.WRONG_SERVER)
         val userData = root["UserData"] as? JsonObject ?: fail(OfflineSyncFailure.UNSUPPORTED)
         val state = item.userData ?: fail(OfflineSyncFailure.UNSUPPORTED)
         if (state.playbackPositionTicks < 0 || (state.playCount ?: 0) < 0) fail(OfflineSyncFailure.UNSUPPORTED)
         // Persist only documented user-data fields, never arbitrary server extensions/URLs.
-        OfflineRemoteMedia(item, JsonObject(userData.filterKeys { it in userDataFields }))
+        OfflineRemoteMedia(EmbyModelMapper.item(item = item), JsonObject(userData.filterKeys { it in userDataFields }))
     }
 
-    override suspend fun write(connection: DownloadConnection, itemId: String, userData: JsonObject) {
+    override suspend fun write(connection: AccountConnection, itemId: String, userData: JsonObject) {
         bounded {
-            verify(connection)
-            response(DownloadRequests.metadata(connection, "Users", connection.userId, "Items", itemId, "UserData").apply {
+            val emby = emby(connection)
+            verify(emby)
+            response(DownloadRequests.metadata(emby, "Users", emby.userId, "Items", itemId, "UserData").apply {
                 method = HttpMethod.Post
                 contentType(ContentType.Application.Json)
                 setBody(userData.toString())
@@ -43,7 +46,13 @@ class EmbyOfflineSyncRemote(@Named("media_download") private val client: HttpCli
         }
     }
 
-    private suspend fun verify(connection: DownloadConnection) {
+    // Emby can't serve a plugin account; plugin sync comes with offline parity.
+    private fun emby(connection: AccountConnection): AccountConnection.Emby = when (connection) {
+        is AccountConnection.Emby -> connection
+        is AccountConnection.Plugin -> fail(OfflineSyncFailure.UNSUPPORTED)
+    }
+
+    private suspend fun verify(connection: AccountConnection.Emby) {
         when (connector.verify(OfflineAccountKey(connection.serverId, connection.userId), connection.baseUrl, connection)) {
             OfflineServerResult.CONNECTED -> Unit
             OfflineServerResult.SIGN_IN_REQUIRED -> fail(OfflineSyncFailure.AUTHENTICATION)

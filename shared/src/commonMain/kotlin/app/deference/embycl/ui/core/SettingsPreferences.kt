@@ -19,12 +19,17 @@ object SettingsPreferences {
 	private const val KEY_SUBTITLE_VERTICAL = "subtitle_vertical_percent"
 	private const val KEY_SUBTITLE_HORIZONTAL = "subtitle_horizontal_percent"
 	private const val KEY_SUBTITLE_ALIGNMENT = "subtitle_alignment"
+	private const val KEY_THEME_MODE = "theme_mode"
 
 	var bannerEnabled: Boolean by mutableStateOf(load(KEY_BANNERS_HIDDEN))
 		private set
 
 	/** Desktop only: draw the app title bar instead of the system window frame. */
 	var titleBarEnabled: Boolean by mutableStateOf(load(KEY_TITLE_BAR_HIDDEN))
+		private set
+
+	/** Light, dark, or the platform's mode; the platform's by default. Read through [isAppInDarkTheme]. */
+	var themeMode: ThemeMode by mutableStateOf(loadThemeMode())
 		private set
 
 	/** Opt-in to pre-release app updates; off by default. */
@@ -64,6 +69,11 @@ object SettingsPreferences {
 		runCatching { Session.preferences.save(KEY_BETA_UPDATES,value) }
 	}
 
+	fun updateThemeMode(value: ThemeMode) {
+		themeMode = value
+		runCatching { Session.preferences.save(KEY_THEME_MODE, value.storedValue) }
+	}
+
 	fun setBanner(value: Boolean) {
 		bannerEnabled = value
 		runCatching { Session.preferences.save(KEY_BANNERS_HIDDEN, value) }
@@ -86,6 +96,10 @@ object SettingsPreferences {
 			alignment = PlayerSubtitleAlignment.entries.firstOrNull { it.name == string(KEY_SUBTITLE_ALIGNMENT) } ?: default.alignment,
 		).coerced()
 	}
+
+	private fun loadThemeMode(): ThemeMode = ThemeMode.fromStoredValue(
+		value = runCatching { Session.preferences.getString(KEY_THEME_MODE) }.getOrNull(),
+	)
 
 	private fun load(hiddenKey: String, defaultValue: Boolean = true): Boolean =
 		runCatching { Session.preferences.getBoolean(hiddenKey) }.getOrDefault(defaultValue)

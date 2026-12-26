@@ -5,6 +5,20 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Plugins guard their service with this permission. Only apps signed with EmbyEx's key can hold it. -->
+    <permission
+        android:name="app.deference.embyex.permission.BIND_MEDIA_PLUGIN"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="app.deference.embyex.permission.BIND_MEDIA_PLUGIN" />
+
+    <!-- Makes plugin apps visible on Android 11+ without QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="app.deference.embyex.plugin.action.MEDIA_SERVER" />
+        </intent>
+    </queries>
+
     <application>
         <provider android:name="app.deference.embycl.data.local.database.OfflineMediaProvider"
             android:authorities="${applicationId}.offline-media"

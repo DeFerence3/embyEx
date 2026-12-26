@@ -17,3 +17,4 @@ local.properties
 .hotswan/
 .kotlin
 .impeccable/
+.preferences_pb

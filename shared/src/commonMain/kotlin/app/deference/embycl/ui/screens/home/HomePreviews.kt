@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import app.deference.embycl.domain.model.ItemKind
 import app.deference.embycl.domain.model.home.HomeCardSize
 import app.deference.embycl.theme.EmbympvTheme
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
@@ -49,7 +50,7 @@ private fun previewCard(
 ) = HomeCardUi(
     id = id,
     title = title,
-    type = if (seriesName != null) "Episode" else "Movie",
+    itemKind = if (seriesName != null) ItemKind.EPISODE else ItemKind.MOVIE,
     isFolder = false,
     kind = when {
         progress != null -> HomeCardKind.Resume

@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.ui.core.components.*
 
 @Composable
@@ -16,7 +16,7 @@ fun LibrariesContent(
     onAction: (LibrariesAction) -> Unit,
     modifier: Modifier = Modifier,
     bottomSpacing: Dp = 0.dp,
-    onLibraryClick: (EmbyItem) -> Unit,
+    onLibraryClick: (MediaItem) -> Unit,
 ) {
     LoadState(state.content, modifier, onRetry = { onAction(LibrariesAction.Retry) }) { libraries ->
         if (libraries.isEmpty()) {

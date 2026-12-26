@@ -36,7 +36,7 @@ import app.deference.embycl.ui.Screen
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.core.components.ObserveEvent
-import app.deference.embycl.ui.screens.downloads.EmbyDownloadsScreen
+import app.deference.embycl.ui.screens.downloads.DownloadsScreen
 import app.deference.embycl.ui.screens.downloads.rememberDownloadPermissionRequest
 import app.deference.embycl.ui.screens.home.HomeAction
 import app.deference.embycl.ui.screens.home.HomeContent
@@ -44,11 +44,12 @@ import app.deference.embycl.ui.screens.home.HomeState
 import app.deference.embycl.ui.screens.home.HomeViewModel
 import app.deference.embycl.ui.screens.home.components.HomeLayout
 import app.deference.embycl.ui.screens.home.components.HomeSourceStatus
+import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.libraries.LibrariesAction
 import app.deference.embycl.ui.screens.libraries.LibrariesContent
 import app.deference.embycl.ui.screens.libraries.LibrariesState
 import app.deference.embycl.ui.screens.libraries.LibrariesViewModel
-import app.deference.embycl.ui.screens.library.EmbyLibraryScreen
+import app.deference.embycl.ui.screens.library.LibraryScreen
 import app.deference.embycl.ui.screens.openItem
 import app.deference.embycl.ui.screens.search.SearchAction
 import app.deference.embycl.ui.screens.search.SearchContent
@@ -63,7 +64,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun EmbyShellContent(
+fun ShellContent(
 	state: ShellState,
 	onAction: (ShellAction) -> Unit,
 	events: Flow<ShellEvent>,
@@ -84,11 +85,11 @@ fun EmbyShellContent(
 	if (sourceStatusOpen) {
 		HomeSourceStatus(
 			source = homeState.source,
-			serverName = homeState.serverName,
+			serverName = homeState.serverLabel(),
 			serverAddress = homeState.serverAddress,
 			layout = HomeLayout.from(configuration = LocalDeviceConfiguration.current),
 			onRefresh = { onHomeAction(HomeAction.Refresh) },
-			onOpenDownloads = { backStack.goTo(EmbyDownloadsScreen) },
+			onOpenDownloads = { backStack.goTo(DownloadsScreen) },
 			onSignIn = { backStack.goTo(EmbySignInScreen) },
 			onDismiss = { sourceStatusOpen = false },
 		)
@@ -112,6 +113,8 @@ fun EmbyShellContent(
 		bottomBar = {
 			EmbyExBottomBar(
 				currentTab = tab,
+				accountName = state.accountName,
+				accountImageUrl = state.accountImageUrl,
 				onAction = { destination ->
 					onAction(ShellAction.SelectTab(destination))
 				},
@@ -189,7 +192,7 @@ fun EmbyShellContent(
 						state = librariesState,
 						onAction = onLibrariesAction,
 						bottomSpacing = bottomSpacing,
-						onLibraryClick = { backStack.goTo(EmbyLibraryScreen(it.id, it.name)) }
+						onLibraryClick = { backStack.goTo(LibraryScreen(it.id, it.name)) }
 					)
 
 					EmbyTab.Search -> SearchContent(
@@ -205,7 +208,7 @@ fun EmbyShellContent(
 }
 
 @Serializable
-data object EmbyShellScreen : Screen {
+data object ShellScreen : Screen {
 	
 	@Composable
 	override fun Content() {
@@ -218,7 +221,7 @@ data object EmbyShellScreen : Screen {
 		val homeState by homeViewModel.state.collectAsState()
 		val librariesState by librariesViewModel.state.collectAsState()
 		val searchState by searchViewModel.state.collectAsState()
-		EmbyShellContent(
+		ShellContent(
 			state = shellState,
 			events = shellEvent,
 			onAction = shellViewModel::onAction,

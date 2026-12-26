@@ -40,7 +40,15 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.ItemKind
+import app.deference.embycl.ui.core.components.label
+import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.search_kind_episodes
+import embyex.shared.generated.resources.search_kind_movies
+import embyex.shared.generated.resources.search_kind_seasons
+import embyex.shared.generated.resources.search_kind_shows
+import org.jetbrains.compose.resources.stringResource
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.DESKTOP
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.MOBILE_LANDSCAPE
@@ -59,12 +67,12 @@ fun SearchContent(
 	onAction: (SearchAction) -> Unit,
 	modifier: Modifier = Modifier,
 	bottomSpacing: Dp = 0.dp,
-	onItemClick: (EmbyItem) -> Unit,
+	onItemClick: (MediaItem) -> Unit,
 ) {
 	val focusRequester = remember { FocusRequester() }
 	val focusManager = LocalFocusManager.current
-	var selectedType by remember { mutableStateOf<String?>(null) }
-	val groups = remember(state.results) { state.results.groupBy { it.type } }
+	var selectedType by remember { mutableStateOf<ItemKind?>(null) }
+	val groups = remember(state.results) { state.results.groupBy { it.kind } }
 	val activeType = selectedType?.takeIf { it in groups }
 	LaunchedEffect(Unit) { focusRequester.requestFocus() }
 	Column(
@@ -123,7 +131,7 @@ fun SearchContent(
 						) { type ->
 							FilterChip(selected = type == activeType, onClick = {
 								selectedType = type
-							}, label = { Text("${searchTypeLabel(type)} (${groups[type].orEmpty().size})") })
+							}, label = { Text("${searchKindLabel(kind = type)} (${groups[type].orEmpty().size})") })
 						}
 					}
 					LazyColumn(
@@ -136,7 +144,7 @@ fun SearchContent(
 //								key = "heading:${type}",
 							) {
 								SectionHeading(
-									title = searchTypeLabel(type),
+									title = searchKindLabel(kind = type),
 									detail = "${results.size}"
 								)
 							}
@@ -158,13 +166,13 @@ fun SearchContent(
 
 @Composable
 fun SearchResultItem(
-	type: String,
-	results: List<EmbyItem>,
-	onItemClick: (EmbyItem) -> Unit
+	type: ItemKind,
+	results: List<MediaItem>,
+	onItemClick: (MediaItem) -> Unit
 ) {
 	val configuration = LocalDeviceConfiguration.current
 	when(type){
-		"Episode" -> {
+		ItemKind.EPISODE -> {
 			val columns = when(configuration){
 				MOBILE_PORTRAIT -> 1
 				MOBILE_LANDSCAPE -> 2
@@ -188,7 +196,15 @@ fun SearchResultItem(
 			}
 		}
 		
-		else -> Grid(
+		ItemKind.MOVIE,
+		ItemKind.SERIES,
+		ItemKind.SEASON,
+		ItemKind.VIDEO,
+		ItemKind.COLLECTION,
+		ItemKind.LIBRARY,
+		ItemKind.FOLDER,
+		ItemKind.UNKNOWN,
+		-> Grid(
 			modifier = Modifier.fillMaxWidth(),
 			config = {
 				val minItemWidth = 128.dp
@@ -230,10 +246,18 @@ fun SearchResultItem(
 	}
 }
 
-private fun searchTypeLabel(type: String) = when (type) {
-	"Movie" -> "Movies"
-	"Series" -> "Shows"
-	"Season" -> "Seasons"
-	"Episode" -> "Episodes"
-	else -> type
-}
+@Composable
+private fun searchKindLabel(kind: ItemKind): String = stringResource(
+	resource = when (kind) {
+		ItemKind.MOVIE -> Res.string.search_kind_movies
+		ItemKind.SERIES -> Res.string.search_kind_shows
+		ItemKind.SEASON -> Res.string.search_kind_seasons
+		ItemKind.EPISODE -> Res.string.search_kind_episodes
+		ItemKind.VIDEO,
+		ItemKind.COLLECTION,
+		ItemKind.LIBRARY,
+		ItemKind.FOLDER,
+		ItemKind.UNKNOWN,
+		-> kind.label()
+	},
+)

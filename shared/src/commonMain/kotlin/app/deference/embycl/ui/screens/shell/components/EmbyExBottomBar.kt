@@ -43,16 +43,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.deference.coreui.DropDown
 import app.deference.coreui.DropDownItem
-import app.deference.embycl.core.session.Session
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalNavigator
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
 import app.deference.embycl.ui.core.focusRing
-import app.deference.embycl.ui.screens.downloads.EmbyDownloadsScreen
-import app.deference.embycl.ui.screens.settings.EmbySettingsScreen
+import app.deference.embycl.ui.screens.downloads.DownloadsScreen
+import app.deference.embycl.ui.screens.settings.SettingsScreen
 import app.deference.embycl.ui.screens.shell.EmbyTab
 import coil3.compose.AsyncImage
 import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.account_local_files
 import embyex.shared.generated.resources.home_edit
 import embyex.shared.generated.resources.nav_account_label
 import org.jetbrains.compose.resources.stringResource
@@ -62,6 +62,8 @@ internal val BottomBarItemPadding = 6.dp
 @Composable
 fun EmbyExBottomBar(
 	currentTab: EmbyTab,
+	accountName: String?,
+	accountImageUrl: String,
 	onAction: (EmbyTab) -> Unit,
 	onEditHome: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -72,7 +74,7 @@ fun EmbyExBottomBar(
 	val editHomeLabel = stringResource(resource = Res.string.home_edit)
 	val accountLabel = stringResource(
 		resource = Res.string.nav_account_label,
-		Session.user.name,
+		accountName ?: stringResource(resource = Res.string.account_local_files),
 	)
 	Box(
 		modifier = modifier
@@ -117,7 +119,7 @@ fun EmbyExBottomBar(
 					Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(if (stacked) 48.dp else 40.dp)) {
 						Box(contentAlignment = Alignment.Center) {
 							Icon(Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-							AsyncImage(Session.user.primaryImageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+							AsyncImage(accountImageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
 						}
 					}
 				}
@@ -129,7 +131,7 @@ fun EmbyExBottomBar(
 							icon = Icons.Default.Download,
 							onClick = {
 								menuExpanded = false
-								navigator.goTo(EmbyDownloadsScreen)
+								navigator.goTo(DownloadsScreen)
 							}
 						),
 						DropDownItem(
@@ -145,7 +147,7 @@ fun EmbyExBottomBar(
 							icon = Icons.Default.Settings,
 							onClick = {
 								menuExpanded = false
-								navigator.goTo(EmbySettingsScreen)
+								navigator.goTo(SettingsScreen)
 							}
 						)
 					),

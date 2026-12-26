@@ -2,12 +2,12 @@ package app.deference.embycl.ui.screens.downloads.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import app.deference.embycl.ui.core.components.dialog.PlayerAlertDialog
 import app.deference.embycl.ui.screens.downloads.DownloadListItem
 
 @Composable
@@ -16,7 +16,7 @@ internal fun RemoveDownloadDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    PlayerAlertDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(

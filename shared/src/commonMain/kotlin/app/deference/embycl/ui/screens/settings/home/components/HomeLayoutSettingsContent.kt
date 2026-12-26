@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,8 +40,9 @@ import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.components.DetailTopBar
 import app.deference.embycl.ui.core.components.ExpressiveLoading
 import app.deference.embycl.ui.core.focusRing
-import app.deference.embycl.ui.screens.settings.components.InfoHeader
-import app.deference.embycl.ui.screens.settings.components.calculateShape
+import app.deference.embycl.ui.core.components.InfoHeader
+import app.deference.embycl.ui.screens.settings.components.SettingsChoiceGroup
+import app.deference.embycl.ui.core.components.ItemPosition
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsAction
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsState
 import embyex.shared.generated.resources.Res
@@ -53,6 +50,7 @@ import embyex.shared.generated.resources.home_edit
 import embyex.shared.generated.resources.home_edit_card_comfortable
 import embyex.shared.generated.resources.home_edit_card_large
 import embyex.shared.generated.resources.home_edit_card_size
+import embyex.shared.generated.resources.home_edit_device_only
 import embyex.shared.generated.resources.home_edit_hint
 import embyex.shared.generated.resources.home_edit_local_only
 import embyex.shared.generated.resources.home_edit_reset
@@ -76,7 +74,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun HomeLayoutSettingsContent(
     state: HomeLayoutSettingsState,
     onAction: (HomeLayoutSettingsAction) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val koasty = LocalKoasty.current
@@ -154,7 +152,7 @@ private fun LayoutList(
             }
         }
         item(key = "top") {
-            ChoiceGroup(
+            SettingsChoiceGroup(
                 title = stringResource(resource = Res.string.home_edit_top),
                 options = listOf(
                     HomeTop.ContinueWatching to stringResource(resource = Res.string.home_edit_top_continue),
@@ -162,10 +160,11 @@ private fun LayoutList(
                 ),
                 selected = state.top,
                 onSelect = { onAction(HomeLayoutSettingsAction.SetTop(top = it)) },
+                modifier = Modifier.padding(top = 28.dp),
             )
         }
         item(key = "card-size") {
-            ChoiceGroup(
+            SettingsChoiceGroup(
                 title = stringResource(resource = Res.string.home_edit_card_size),
                 options = listOf(
                     HomeCardSize.Comfortable to stringResource(resource = Res.string.home_edit_card_comfortable),
@@ -173,6 +172,7 @@ private fun LayoutList(
                 ),
                 selected = state.cardSize,
                 onSelect = { onAction(HomeLayoutSettingsAction.SetCardSize(size = it)) },
+                modifier = Modifier.padding(top = 28.dp),
             )
         }
         item(key = "sections-title") {
@@ -191,10 +191,10 @@ private fun LayoutList(
         ) { index, row ->
             HomeLayoutSectionRow(
                 row = row,
-                shape = calculateShape(
+                shape = ItemPosition.of(
                     index = index,
                     lastIndex = state.rows.lastIndex,
-                ),
+                ).shape,
                 onToggle = { onAction(HomeLayoutSettingsAction.ToggleSection(key = row.key)) },
                 onMove = { up ->
                     onAction(
@@ -229,42 +229,12 @@ private fun LayoutList(
 }
 
 @Composable
-private fun <T> ChoiceGroup(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-) {
-    Column(
-        modifier = Modifier.padding(top = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
-    ) {
-        InfoHeader(
-            title = title,
-            onRefresh = null,
-        )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = options.size,
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(text = label) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SyncLine(sync: HomeLayoutSync) {
     val (icon, text) = when (sync) {
         HomeLayoutSync.Saved -> Icons.Outlined.CloudDone to stringResource(resource = Res.string.home_edit_saved)
         HomeLayoutSync.Saving -> Icons.Outlined.Sync to stringResource(resource = Res.string.home_edit_saving)
         HomeLayoutSync.LocalOnly -> Icons.Outlined.Smartphone to stringResource(resource = Res.string.home_edit_local_only)
+        HomeLayoutSync.DeviceOnly -> Icons.Outlined.Smartphone to stringResource(resource = Res.string.home_edit_device_only)
     }
     Row(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

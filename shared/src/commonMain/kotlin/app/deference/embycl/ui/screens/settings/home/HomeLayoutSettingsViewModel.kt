@@ -2,14 +2,13 @@ package app.deference.embycl.ui.screens.settings.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.deference.embycl.core.session.Session
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeLayoutSync
 import app.deference.embycl.domain.model.home.HomeTop
-import app.deference.embycl.domain.repository.EmbyRepository
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.domain.repository.HomeLayoutRepository
-import app.deference.embycl.domain.repository.OfflineUiSession
+import app.deference.embycl.domain.repository.MediaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,13 +27,13 @@ import org.koin.core.annotation.KoinViewModel
 @KoinViewModel
 class HomeLayoutSettingsViewModel(
     private val layoutRepository: HomeLayoutRepository,
-    private val repository: EmbyRepository,
-    private val session: OfflineUiSession,
+    private val repository: MediaRepository,
+    private val session: AccountSession,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeLayoutSettingsState())
     val state: StateFlow<HomeLayoutSettingsState> = _state.asStateFlow()
-    private val libraries = MutableStateFlow<List<EmbyItem>?>(null)
+    private val libraries = MutableStateFlow<List<MediaItem>?>(null)
     private var saved: HomeLayoutPrefs? = null
     private var beforeReset: HomeLayoutPrefs? = null
 
@@ -60,7 +59,11 @@ class HomeLayoutSettingsViewModel(
                     top = resolved.top,
                     cardSize = resolved.cardSize,
                     rows = resolved.toLayoutRows(libraries = libraries),
-                    sync = if (canSave) sync else HomeLayoutSync.LocalOnly,
+                    sync = when {
+                        session.browsingLocalFiles || sync == HomeLayoutSync.DeviceOnly -> HomeLayoutSync.DeviceOnly
+                        canSave -> sync
+                        else -> HomeLayoutSync.LocalOnly
+                    },
                 )
             }.collect { next -> _state.update { next.copy(resetNotice = it.resetNotice) } }
         }
@@ -126,5 +129,5 @@ class HomeLayoutSettingsViewModel(
     }
 
     private fun canSaveToServer(): Boolean =
-        !session.browsingLocalFiles && session.connected.value && Session.isLoggedInState.value
+        !session.browsingLocalFiles && session.connected.value && session.signedIn.value
 }

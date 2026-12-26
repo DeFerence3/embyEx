@@ -105,6 +105,7 @@ kotlin {
 			api(libs.androidx.datastore.preferences)
 			
 			implementation(libs.material3.adaptive)
+			implementation(libs.material3.adaptive.navigation3)
 			implementation(libs.material3.adaptive.navigation.suite)
 			
 			implementation(libs.compose.uiToolingPreview)
@@ -139,6 +140,8 @@ kotlin {
 				implementation(libs.androidx.work)
 				implementation(libs.androidx.activity.compose)
 				implementation(libs.ktor.client.okhttp)
+				// AIDL contract and parcelables shared with plugin apps.
+				implementation(project(":pluginsdk"))
 			}
 		}
 

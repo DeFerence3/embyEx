@@ -17,8 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.deference.embycl.Platforms
 import app.deference.embycl.domain.model.download.DownloadSource
 import app.deference.embycl.domain.model.home.HomeCardSize
+import app.deference.embycl.getPlatform
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.LocalNavigator
@@ -34,14 +36,15 @@ import app.deference.embycl.ui.screens.home.components.HomeSkeleton
 import app.deference.embycl.ui.screens.home.components.HomeSpotlight
 import app.deference.embycl.ui.screens.home.components.HomeStatusCallout
 import app.deference.embycl.ui.screens.home.components.homeMenuEntries
+import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.home.components.title
 import app.deference.embycl.ui.screens.home.model.HomeCardUi
 import app.deference.embycl.ui.screens.home.model.HomeNotice
 import app.deference.embycl.ui.screens.home.model.HomeSectionUi
 import app.deference.embycl.ui.screens.home.seeall.HomeSectionScreen
-import app.deference.embycl.ui.screens.library.EmbyLibraryScreen
+import app.deference.embycl.ui.screens.library.LibraryScreen
 import app.deference.embycl.ui.screens.openItem
-import app.deference.embycl.ui.screens.player.EmbyPlayerScreen
+import app.deference.embycl.ui.screens.player.PlayerScreen
 import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.home_notice_action_failed
@@ -75,12 +78,12 @@ fun HomeContent(
 		backStack.openItem(
 			id = card.id,
 			name = card.title,
-			type = card.type,
+			kind = card.itemKind,
 			isFolder = card.isFolder
 		)
 	}
-	val onPlay = { card: HomeCardUi-> backStack.goTo(EmbyPlayerScreen(id = card.id)) }
-	val onOpenSeries = { seriesId: String, seriesName: String-> backStack.goTo(EmbyLibraryScreen(seriesId, seriesName)) }
+	val onPlay = { card: HomeCardUi-> backStack.goTo(PlayerScreen(id = card.id)) }
+	val onOpenSeries = { seriesId: String, seriesName: String-> backStack.goTo(LibraryScreen(seriesId, seriesName)) }
 	val onSeeAll = { section: HomeSectionUi, title: String ->
 		backStack.goTo(
 			HomeSectionScreen(
@@ -134,7 +137,7 @@ fun HomeContent(
 		homeMenuEntries(
 			card = card,
 			canChangeOnServer = state.canChangeOnServer,
-			serverName = state.serverName,
+			serverName = state.serverLabel(),
 			onToggleWatched = { onAction(HomeAction.ToggleWatched(itemId = card.id)) },
 			onToggleFavorite = { onAction(HomeAction.ToggleFavorite(itemId = card.id)) },
 			onOpenSeries = { onOpenSeries(card.seriesId.orEmpty(), card.seriesName.orEmpty()) },
@@ -157,6 +160,7 @@ fun HomeContent(
 		isRefreshing = state.isRefreshing,
 		onRefresh = { onAction(HomeAction.Refresh) },
 		modifier = modifier.fillMaxSize(),
+		enabled = getPlatform().platform != Platforms.JVM
 	) {
 		LazyColumn(modifier = Modifier.fillMaxSize()) {
 			when {
@@ -164,7 +168,7 @@ fun HomeContent(
 				state.fullState != null -> item(key = "full-state") {
 					HomeFullStateView(
 						state = state.fullState,
-						serverName = state.serverName,
+						serverName = state.serverLabel(),
 						isReconnecting = state.isReconnecting,
 						onTryAgain = { onAction(HomeAction.Refresh) },
 						onReconnect = { onAction(HomeAction.Reconnect) },
@@ -175,7 +179,7 @@ fun HomeContent(
 					item(key = "status") {
 						HomeStatusCallout(
 							source = state.source,
-							serverName = state.serverName,
+							serverName = state.serverLabel(),
 							isReconnecting = state.isReconnecting,
 							onTryAgain = { onAction(HomeAction.Refresh) },
 							onReconnect = { onAction(HomeAction.Reconnect) },

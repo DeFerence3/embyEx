@@ -1,6 +1,6 @@
 package app.deference.embycl.ui.screens.settings.home
 
-import app.deference.embycl.domain.model.EmbyItem
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.home.HomeLayoutPrefs
 import app.deference.embycl.domain.model.home.HomeSectionId
 import app.deference.embycl.domain.model.home.HomeSectionPref
@@ -9,7 +9,7 @@ import app.deference.embycl.ui.screens.home.model.HomeSectionKind
 import app.deference.embycl.ui.screens.settings.home.model.HomeLayoutRowUi
 
 /** Rows for a resolved layout; "New in" rows for libraries not in [libraries] (unknown name) are left out. */
-internal fun HomeLayoutPrefs.toLayoutRows(libraries: List<EmbyItem>): List<HomeLayoutRowUi> {
+internal fun HomeLayoutPrefs.toLayoutRows(libraries: List<MediaItem>): List<HomeLayoutRowUi> {
     val names = libraries.associate { it.id to it.name }
     val pinnedFirst = top == HomeTop.ContinueWatching && sections.firstOrNull()?.id == HomeSectionId.ContinueWatching
     val floor = if (pinnedFirst) 1 else 0

@@ -29,6 +29,7 @@ import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.focusRing
 import app.deference.embycl.ui.screens.home.HomeState
 import app.deference.embycl.ui.screens.home.components.HomeSourceChip
+import app.deference.embycl.ui.screens.home.components.serverLabel
 import app.deference.embycl.ui.screens.shell.EmbyTab
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.home_refresh
@@ -58,7 +59,7 @@ fun TopAppBar(
 				if (home) {
 					HomeSourceChip(
 						source = homeState.source,
-						serverName = homeState.serverName,
+						serverName = homeState.serverLabel(),
 						onClick = onSourceClick,
 					)
 				}

@@ -13,6 +13,7 @@
             <option value="$PROJECT_DIR$/coreui" />
             <option value="$PROJECT_DIR$/desktopApp" />
             <option value="$PROJECT_DIR$/player" />
+            <option value="$PROJECT_DIR$/pluginsdk" />
             <option value="$PROJECT_DIR$/shared" />
           </set>
         </option>

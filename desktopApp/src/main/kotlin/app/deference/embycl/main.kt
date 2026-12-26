@@ -1,7 +1,6 @@
 package app.deference.embycl
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +43,7 @@ import app.deference.embycl.data.repository.download.DesktopDownloadRuntime
 import app.deference.embycl.theme.EmbympvTheme
 import app.deference.embycl.ui.core.ExitConfirmationDialog
 import app.deference.embycl.ui.core.SettingsPreferences
+import app.deference.embycl.ui.core.isAppInDarkTheme
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.app_name
 import embyex.shared.generated.resources.app_name_crashed
@@ -112,7 +112,7 @@ fun main(args: Array<String>) {
 			handled
 		}
 		
-		EmbympvTheme(darkTheme = isSystemInDarkTheme()) {
+		EmbympvTheme(darkTheme = isAppInDarkTheme()) {
 			CompositionLocalProvider(
 				LocalWindowExceptionHandlerFactory provides crashHandlerFactory,
 				LocalKeyShortcutManager provides keyShortcutManager

@@ -1,7 +1,8 @@
 package app.deference.embycl.domain.model.download
 
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyUserData
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.UserData
+import kotlin.time.Duration
 
 data class OfflineAccountKey(val serverId: String, val userId: String) {
     init { require(serverId.isNotBlank() && userId.isNotBlank()) }
@@ -18,7 +19,7 @@ fun DownloadKey.mediaKey() = OfflineMediaKey(accountKey(), itemId)
 data class OfflineAccount(val key: OfflineAccountKey, val serverName: String, val userName: String)
 
 /** Last observed metadata; observePlayback is authoritative for local watch progress. */
-data class OfflineMedia(val item: EmbyItem, val serverObservedAt: Long, val serverUnavailable: Boolean = false)
+data class OfflineMedia(val item: MediaItem, val serverObservedAt: Long, val serverUnavailable: Boolean = false)
 
 enum class LocalMediaState { NOT_READY, AVAILABLE, MISSING }
 
@@ -84,12 +85,12 @@ data class OfflineAsset(
 
 data class OfflinePlayback(
     val key: OfflineMediaKey,
-    val positionTicks: Long,
+    val position: Duration,
     val played: Boolean,
     val revision: Long,
     val acknowledgedRevision: Long,
     /** Server state before pending edits, or the last accepted sync acknowledgement. */
-    val serverBaseline: EmbyUserData?,
+    val serverBaseline: UserData?,
     val updatedAt: Long,
 )
 

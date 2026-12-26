@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
@@ -57,12 +58,18 @@ import app.deference.embycl.ui.core.components.PublicUserCard
 import app.deference.embycl.ui.core.components.SignInButton
 import app.deference.embycl.ui.core.components.SignInError
 import kotlinx.serialization.Serializable
+import app.deference.embycl.ui.core.LocalNavigator
+import app.deference.embycl.ui.screens.plugins.PluginsScreen
+import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.signin_with_plugin
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SignInContent(
 	state: SignInState,
-	onAction: (SignInAction) -> Unit
+	onAction: (SignInAction) -> Unit,
+	onSignInWithPluginClick: () -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale > 1.3f
 	Column(
@@ -265,6 +272,15 @@ fun SignInContent(
 					}
 				}
 				TextButton(
+					onClick = onSignInWithPluginClick,
+					modifier = Modifier.align(Alignment.CenterHorizontally),
+					enabled = !state.isBusy,
+				) {
+					Icon(Icons.Filled.Extension, null)
+					Spacer(Modifier.width(8.dp))
+					Text(text = stringResource(resource = Res.string.signin_with_plugin))
+				}
+				TextButton(
 					onClick = { onAction(SignInAction.UseLocalFiles) },
 					modifier = Modifier.align(Alignment.CenterHorizontally),
 				) {
@@ -289,6 +305,11 @@ data object EmbySignInScreen : Screen {
 				is SignInEvent.Error -> Unit
 			}
 		}
-		SignInContent(state, viewModel::onAction)
+		val navigator = LocalNavigator.current
+		SignInContent(
+			state = state,
+			onAction = viewModel::onAction,
+			onSignInWithPluginClick = { navigator.goTo(destination = PluginsScreen) },
+		)
 	}
 }

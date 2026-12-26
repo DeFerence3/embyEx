@@ -27,14 +27,15 @@ import kotlin.time.TimeSource
 
 /** One media transfer under a C6 lease. No scheduler, Session mutation or UI side effects. */
 @Single(binds = [DownloadTransferEngine::class])
-class EmbyDownloadTransferEngine(
+internal class EmbyDownloadTransferEngine(
     @Named("media_download") private val client: HttpClient,
     private val resolver: DownloadSourceResolver,
+    private val mediaRequests: DownloadMediaRequests,
     private val repository: OfflineRepository,
     private val files: OfflineFileStore,
     private val policy: DownloadTransferPolicy = DownloadTransferPolicy(),
 ) : DownloadTransferEngine {
-    override suspend fun transfer(connection: DownloadConnection, key: DownloadKey, expected: DownloadVersion): DownloadTransferResult {
+    override suspend fun transfer(connection: AccountConnection, key: DownloadKey, expected: DownloadVersion): DownloadTransferResult {
         require(connection.serverId == key.serverId && connection.userId == key.userId) { "Download account does not match." }
         return try {
             files.withDownload(expected.downloadId) { directory ->
@@ -72,7 +73,7 @@ class EmbyDownloadTransferEngine(
         suspend fun progress(bytes: Long) {
             if (bytes != row.task.progress.downloadedBytes) update { it.change(task = it.task.updateProgress(bytes)) }
         }
-        suspend fun run(connection: DownloadConnection) {
+        suspend fun run(connection: AccountConnection) {
             for (index in 0 until policy.maxAttempts) {
                 try {
                     val ready = resolve(connection)
@@ -102,7 +103,7 @@ class EmbyDownloadTransferEngine(
             }
         }
 
-        private suspend fun resolve(connection: DownloadConnection): DownloadResolution.Ready {
+        private suspend fun resolve(connection: AccountConnection): DownloadResolution.Ready {
             // This rechecks public server identity before any authenticated request, permissions,
             // the exact selected source and a bounded range probe on every attempt.
             return when (val result = resolver.resolve(connection, row.task.key.itemId, row.task.key.mediaSourceId)) {
@@ -153,10 +154,13 @@ class EmbyDownloadTransferEngine(
             repository.refreshMedia(row.task.key.mediaKey(), ready.item)
         }
 
-        private suspend fun download(connection: DownloadConnection) {
+        private suspend fun download(connection: AccountConnection) {
             val offset = row.task.progress.downloadedBytes
             val requestedTag = row.probe.strongEtag
-            val request = DownloadRequests.media(connection, row.task.key).apply {
+            val request = mediaRequests.media(
+                connection = connection,
+                key = row.task.key,
+            ).apply {
                 if (offset > 0) {
                     header(HttpHeaders.Range, "bytes=$offset-")
                     header(HttpHeaders.IfRange, checkNotNull(requestedTag))

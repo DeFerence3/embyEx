@@ -64,7 +64,7 @@ internal class AndroidMediaSession(
     init {
         session.setCallback(callback, mainHandler)
         handleMediaButtonsOnLegacyApis()
-        source.artworkUri?.let { uri -> loadArtwork(uri = uri, headers = source.headers) }
+        source.artworkUri?.let { uri -> loadArtwork(uri = uri, headers = source.artworkHeaders) }
     }
 
     override fun update(

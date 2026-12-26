@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class DownloadNetwork(val available: Boolean, val unmetered: Boolean? = null, val handle: Long? = null)
 
 interface DownloadEnvironment {
-    val connection: StateFlow<DownloadConnection?>
+    val connection: StateFlow<AccountConnection?>
     val network: StateFlow<DownloadNetwork>
     val unmeteredOnly: Flow<Boolean>
     suspend fun setUnmeteredOnly(value: Boolean)
@@ -23,7 +23,7 @@ interface DownloadScheduler {
 interface DownloadAssetFetcher {
     suspend fun hasPending(download: StoredDownload): Boolean
     /** Optional failures must not invalidate completed original media. */
-    suspend fun fetch(connection: DownloadConnection, download: StoredDownload)
+    suspend fun fetch(connection: AccountConnection, download: StoredDownload)
 }
 
 data class DownloadQueueActivity(val download: StoredDownload)

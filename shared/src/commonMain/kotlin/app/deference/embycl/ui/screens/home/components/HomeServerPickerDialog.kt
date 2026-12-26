@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -16,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import app.deference.embycl.domain.model.EmbyServer
+import app.deference.embycl.ui.core.components.dialog.PlayerAlertDialog
 import app.deference.embycl.ui.core.focusRing
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.home_server_picker_cancel
@@ -29,7 +29,7 @@ internal fun HomeServerPickerDialog(
     onSelect: (EmbyServer) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    PlayerAlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
         icon = {

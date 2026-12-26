@@ -15,5 +15,5 @@ interface DownloadTransferEngine {
      * propagates after saving written progress; C8 then applies pause/cancel under ownership.
      * Never auto-starts paused, completed, failed or waiting jobs.
      */
-    suspend fun transfer(connection: DownloadConnection, key: DownloadKey, expected: DownloadVersion): DownloadTransferResult
+    suspend fun transfer(connection: AccountConnection, key: DownloadKey, expected: DownloadVersion): DownloadTransferResult
 }

@@ -1,9 +1,10 @@
 package app.deference.embycl.domain.repository
 
-import app.deference.embycl.domain.model.EmbyItem
-import app.deference.embycl.domain.model.EmbyUserData
+import app.deference.embycl.domain.model.MediaItem
+import app.deference.embycl.domain.model.UserData
 import app.deference.embycl.domain.model.download.*
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
 
 /** Explicit identity keeps background operations independent of mutable Session state. */
 interface OfflineRepository {
@@ -23,18 +24,18 @@ interface OfflineRepository {
     /** Atomic optimistic mutation; null means absent/stale. The callback must be pure and fast. */
     suspend fun updateDownload(key: DownloadKey, expected: DownloadVersion, change: (StoredDownload) -> DownloadChange): StoredDownload?
     /** Refresh metadata without overwriting pending playback edits or their conflict baseline. */
-    suspend fun refreshMedia(key: OfflineMediaKey, item: EmbyItem)
+    suspend fun refreshMedia(key: OfflineMediaKey, item: MediaItem)
     suspend fun markMediaUnavailable(key: OfflineMediaKey, unavailable: Boolean)
     suspend fun saveAsset(key: DownloadKey, expected: DownloadVersion, asset: OfflineAsset): Boolean
     /** File layer must own the job and delete its files first. Keeps media/playback/pending sync. */
     suspend fun removeDownloadAfterFileDeletion(key: DownloadKey, expected: DownloadVersion): Boolean
 
     /** Save local progress and coalesce the latest sync intent in the same transaction. */
-    suspend fun savePlayback(key: OfflineMediaKey, positionTicks: Long, played: Boolean): OfflinePlayback
+    suspend fun savePlayback(key: OfflineMediaKey, position: Duration, played: Boolean): OfflinePlayback
     /** Reject a late player result if another session/edit has changed local progress. */
-    suspend fun savePlaybackIfUnchanged(key: OfflineMediaKey, expectedRevision: Long, positionTicks: Long, played: Boolean): OfflinePlayback?
+    suspend fun savePlaybackIfUnchanged(key: OfflineMediaKey, expectedRevision: Long, position: Duration, played: Boolean): OfflinePlayback?
     /** Accept only a newer acknowledgement <= the local revision; retain/rebase any newer edit. */
-    suspend fun acknowledgePlayback(key: OfflineMediaKey, revision: Long, serverState: EmbyUserData): Boolean
+    suspend fun acknowledgePlayback(key: OfflineMediaKey, revision: Long, serverState: UserData): Boolean
 
     /** Compare the complete observed intent, so user choices and late network callbacks cannot race. */
     suspend fun updateSyncJournal(expected: PendingPlaybackSync, journal: PlaybackSyncJournal): Boolean
