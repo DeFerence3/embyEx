@@ -5,6 +5,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.plus
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +25,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -63,18 +68,29 @@ fun Modifier.focusRing(
 	color: Color = Color.Unspecified,
 	width: Dp = 3.dp,
 ): Modifier = composed {
-	var focused by remember { mutableStateOf(false) }
-	val ringColor = if (color == Color.Unspecified) MaterialTheme.colorScheme.primary else color
-	this
-		.onFocusChanged { focused = it.isFocused }
-		.drawWithContent {
-			drawContent()
-			if (focused) {
-				drawOutline(
-					outline = shape.createOutline(size = size, layoutDirection = layoutDirection, density = this),
-					color = ringColor,
-					style = Stroke(width = width.toPx()),
-				)
+	if (!isAndroidIv()) this then Modifier
+	else {
+		var focused by remember { mutableStateOf(false) }
+		val ringColor = if (color == Color.Unspecified) MaterialTheme.colorScheme.primary else color
+		this
+			.onFocusChanged { focused = it.isFocused }
+			.drawWithContent {
+				drawContent()
+				if (focused) {
+					drawOutline(
+						outline = shape.createOutline(size = size, layoutDirection = layoutDirection, density = this),
+						color = ringColor,
+						style = Stroke(width = width.toPx()),
+					)
+				}
 			}
-		}
+	}
+}
+
+@Composable
+expect fun isAndroidIv(): Boolean
+
+fun PaddingValues.plus(start: Dp,end: Dp,top: Dp, bottom: Dp): PaddingValues {
+	val padding = PaddingValues(start = start, top = top, end = end, bottom = bottom)
+	return this.plus(padding)
 }

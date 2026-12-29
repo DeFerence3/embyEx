@@ -4,9 +4,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,8 +22,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.deference.coreui.keyboard.KeyShortcut
+import app.deference.coreui.keyboard.RegisterShortcuts
 import app.deference.embycl.Platforms
 import app.deference.embycl.domain.model.download.DownloadSource
 import app.deference.embycl.domain.model.home.HomeCardSize
@@ -25,6 +36,9 @@ import app.deference.embycl.getPlatform
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.LocalNavigator
+import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
+import app.deference.embycl.ui.core.focusRing
+import app.deference.embycl.ui.core.scaffold.DecoratedScaffold
 import app.deference.embycl.ui.screens.downloads.DownloadsScreen
 import app.deference.embycl.ui.screens.downloads.components.DownloadSourceDialog
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuDropDown
@@ -47,8 +61,6 @@ import app.deference.embycl.ui.screens.home.seeall.HomeSectionScreen
 import app.deference.embycl.ui.screens.library.LibraryScreen
 import app.deference.embycl.ui.screens.openItem
 import app.deference.embycl.ui.screens.player.PlayerScreen
-import app.deference.embycl.ui.screens.shell.EmbyTab
-import app.deference.embycl.ui.screens.shell.components.TopAppBar
 import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.home_notice_action_failed
@@ -64,7 +76,10 @@ import embyex.shared.generated.resources.home_notice_retry
 import embyex.shared.generated.resources.home_notice_server_mismatch
 import embyex.shared.generated.resources.home_notice_server_unreachable
 import embyex.shared.generated.resources.home_notice_undo
+import embyex.shared.generated.resources.home_refresh
+import embyex.shared.generated.resources.home_refreshing
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private const val LARGE_CARD_SCALE = 1.35f
 
@@ -96,8 +111,9 @@ fun HomeContent(
 			),
 		)
 	}
+	val deviceConfiguration = LocalDeviceConfiguration.current
 	val onSignIn = { backStack.goTo(EmbySignInScreen) }
-	val layout = HomeLayout.from(configuration = LocalDeviceConfiguration.current)
+	val layout = HomeLayout.from(configuration = deviceConfiguration)
 	val currentOnAction by rememberUpdatedState(newValue = onAction)
 	var menuCardId by rememberSaveable { mutableStateOf<String?>(null) }
 	val content = state.content
@@ -175,18 +191,55 @@ fun HomeContent(
 		)
 	}
 
-	Scaffold(
-		topBar = {
-			TopAppBar(
+	val shouldShowRefreshButton = deviceConfiguration == DeviceConfiguration.DESKTOP || getPlatform().platform == Platforms.JVM
+	DecoratedScaffold(
+		title = "EmbyEx",
+		actions = {
+			val onRefresh = { onAction(HomeAction.Refresh) }
+			/*TopAppBar(
 				currentTab = EmbyTab.Home,
 				homeState = state,
 				onRefresh = { onAction(HomeAction.Refresh) },
 				onSourceClick = { sourceStatusOpen = true },
-			)
+			)*/
+			if (shouldShowRefreshButton) {
+				val busy = state.isRefreshing
+				val busyLabel = stringResource(resource = Res.string.home_refreshing)
+				IconButton(
+					onClick = onRefresh,
+					enabled = !busy,
+					modifier = Modifier
+						.focusRing(shape = CircleShape)
+						.then(if (busy) Modifier.semantics { contentDescription = busyLabel } else Modifier),
+				) {
+					if (busy) {
+						CircularProgressIndicator(
+							strokeWidth = 2.dp,
+							modifier = Modifier.size(size = 20.dp),
+						)
+					} else {
+						Icon(
+							imageVector = Icons.Default.Refresh,
+							contentDescription = stringResource(resource = Res.string.home_refresh),
+						)
+					}
+				}
+				RegisterShortcuts(
+					listOf(
+						KeyShortcut(
+							key = Key.R,
+							ctrl = true,
+							description = "Refreshes",
+							onAction = onRefresh
+						)
+					),
+					key = "RefreshAction",
+				)
+			}
 		}
 	) {
 		PullToRefreshBox(
-			isRefreshing = state.isRefreshing,
+			isRefreshing = state.isRefreshing && !shouldShowRefreshButton,
 			onRefresh = { onAction(HomeAction.Refresh) },
 			modifier = modifier.fillMaxSize(),
 			enabled = getPlatform().platform != Platforms.JVM

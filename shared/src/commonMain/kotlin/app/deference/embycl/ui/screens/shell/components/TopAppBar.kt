@@ -25,6 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deference.coreui.keyboard.KeyShortcut
 import app.deference.coreui.keyboard.RegisterShortcuts
+import app.deference.embycl.Platforms
+import app.deference.embycl.getPlatform
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
 import app.deference.embycl.ui.core.focusRing
@@ -45,7 +47,10 @@ fun TopAppBar(
 	onSourceClick: () -> Unit,
 ) {
 	val home = currentTab == EmbyTab.Home
-	val short = LocalDeviceConfiguration.current == DeviceConfiguration.MOBILE_LANDSCAPE
+	val deviceConfiguration = LocalDeviceConfiguration.current
+	val short = deviceConfiguration == DeviceConfiguration.MOBILE_LANDSCAPE
+	//this snippet is repeated at HomeScreen
+	val shouldShowRefreshButton = deviceConfiguration == DeviceConfiguration.DESKTOP || getPlatform().platform == Platforms.JVM
 	TopAppBar(
 		title = {
 			val title: @Composable () -> Unit = {
@@ -76,12 +81,11 @@ fun TopAppBar(
 			} else {
 				Column(verticalArrangement = Arrangement.spacedBy(space = 4.dp)) {
 					title()
-//					chip()
 				}
 			}
 		},
 		actions = {
-			if (home) {
+			if (home && shouldShowRefreshButton) {
 				val busy = homeState.isRefreshing
 				val busyLabel = stringResource(resource = Res.string.home_refreshing)
 				FilledTonalIconButton(

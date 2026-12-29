@@ -1,10 +1,5 @@
 package app.deference.embycl
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -17,7 +12,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -152,48 +146,43 @@ fun main(args: Array<String>) {
 				} else {
 					var isLogoutRequested by remember { mutableStateOf(false) }
 					val titleBarEnabled = SettingsPreferences.titleBarEnabled
+					Window(
+						state = mainWindowState,
+						onCloseRequest = { isLogoutRequested = true },
+						title = stringResource(Res.string.app_name),
+						undecorated = titleBarEnabled,
+						onPreviewKeyEvent = onPreviewKeyEvent,
+						icon = painterResource(Res.drawable.embyex_logo),
+					) {
+						val desktopWindow = remember(this) {
+							DesktopWindow(this, mainWindowState) { isLogoutRequested = true }
+						}
+						val showControls = titleBarEnabled && mainWindowState.placement != WindowPlacement.Fullscreen
+
+						CompositionLocalProvider(
+							LocalDeviceConfiguration provides provideDeviceConfiguration(),
+							LocalDesktopWindow provides desktopWindow.takeIf { showControls },
+						){
+							if (isLogoutRequested) {
+								ExitConfirmationDialog(
+									onConfirm = {
+										applicationScope.launch {
+											downloads.close()
+											exitApplication()
+										}
+									},
+									onDismiss = { isLogoutRequested = false },
+								)
+							}
+							val isLoggedIn by Session.isLoggedInState.collectAsState()
+							EmbyExApp(isLoggedIn)
+						}
+					}
+
 					// AWT cannot change `undecorated` on a showing window, so toggling the
 					// title bar recreates the window. Its size and placement live in
 					// mainWindowState and survive; in-window UI state does not.
 					key(titleBarEnabled) {
-						Window(
-							state = mainWindowState,
-							onCloseRequest = { isLogoutRequested = true },
-							title = stringResource(Res.string.app_name),
-							undecorated = titleBarEnabled,
-							onPreviewKeyEvent = onPreviewKeyEvent,
-							icon = painterResource(Res.drawable.embyex_logo),
-						) {
-							CompositionLocalProvider(LocalDeviceConfiguration provides provideDeviceConfiguration()){
-								if (isLogoutRequested) {
-									ExitConfirmationDialog(
-										onConfirm = {
-											applicationScope.launch {
-												downloads.close()
-												exitApplication()
-											}
-										},
-										onDismiss = { isLogoutRequested = false },
-									)
-								}
-								val isLoggedIn by Session.isLoggedInState.collectAsState()
-								Column(
-									modifier = Modifier
-										.fillMaxSize()
-										.background(MaterialTheme.colorScheme.surface),
-								) {
-									if (titleBarEnabled && mainWindowState.placement != WindowPlacement.Fullscreen) {
-										EmbyExTitleBar(
-											modifier = Modifier
-												.fillMaxWidth(),
-											state = mainWindowState,
-											onCloseRequest = { isLogoutRequested = true },
-										)
-									}
-									EmbyExApp(isLoggedIn)
-								}
-							}
-						}
 					}
 				}
 			}

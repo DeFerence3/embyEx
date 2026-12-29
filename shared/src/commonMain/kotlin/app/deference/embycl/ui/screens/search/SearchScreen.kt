@@ -40,15 +40,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.domain.model.ItemKind
-import app.deference.embycl.ui.core.components.label
-import embyex.shared.generated.resources.Res
-import embyex.shared.generated.resources.search_kind_episodes
-import embyex.shared.generated.resources.search_kind_movies
-import embyex.shared.generated.resources.search_kind_seasons
-import embyex.shared.generated.resources.search_kind_shows
-import org.jetbrains.compose.resources.stringResource
+import app.deference.embycl.domain.model.MediaItem
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.DESKTOP
 import app.deference.embycl.ui.core.adaptive.DeviceConfiguration.MOBILE_LANDSCAPE
@@ -60,6 +53,15 @@ import app.deference.embycl.ui.core.components.ErrorState
 import app.deference.embycl.ui.core.components.ExpressiveLoading
 import app.deference.embycl.ui.core.components.MediaCard
 import app.deference.embycl.ui.core.components.SectionHeading
+import app.deference.embycl.ui.core.components.label
+import app.deference.embycl.ui.core.scaffold.DecoratedScaffold
+import app.deference.embycl.ui.screens.shell.EmbyTab
+import embyex.shared.generated.resources.Res
+import embyex.shared.generated.resources.search_kind_episodes
+import embyex.shared.generated.resources.search_kind_movies
+import embyex.shared.generated.resources.search_kind_seasons
+import embyex.shared.generated.resources.search_kind_shows
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SearchContent(
@@ -75,87 +77,92 @@ fun SearchContent(
 	val groups = remember(state.results) { state.results.groupBy { it.kind } }
 	val activeType = selectedType?.takeIf { it in groups }
 	LaunchedEffect(Unit) { focusRequester.requestFocus() }
-	Column(
-		modifier = modifier
-			.fillMaxSize()
-			.padding(horizontal = 20.dp)
-			.imePadding(),
-		verticalArrangement = Arrangement.spacedBy(12.dp)
-	) {
-		OutlinedTextField(
-			value = state.query,
-			onValueChange = { onAction(SearchAction.QueryChanged(it)) },
-			modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-			shape = MaterialTheme.shapes.extraLarge,
-			colors = OutlinedTextFieldDefaults.colors(
-				focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-				unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-			),
-			label = { Text("Search your library") },
-			leadingIcon = { Icon(Icons.Default.Search, null) },
-			trailingIcon = {
-				if (state.query.isNotEmpty()) IconButton(onClick = {
-					selectedType = null
-					onAction(SearchAction.QueryChanged(""))
-					focusRequester.requestFocus()
-				}) { Icon(Icons.Default.Close, "Clear search") }
-			},
-			singleLine = true,
-			keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-			keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(); onAction(SearchAction.Retry) }),
-		)
-		Box(
-			modifier = Modifier
-				.weight(1f)
-				.fillMaxWidth()) {
-			when {
-				state.isLoading -> ExpressiveLoading(Modifier.align(Alignment.Center))
-				state.error != null -> ErrorState(state.error) { onAction(SearchAction.Retry) }
-				state.query.isBlank() -> EmptyState("What are you in the mood for?", "Search movies, shows, seasons, and episodes.")
-				state.results.isEmpty() -> EmptyState("No matches yet", "Try a different title or a shorter search.")
-				else -> Column {
-					LazyRow(
+	DecoratedScaffold(
+		title = EmbyTab.Search.label
+	) { innerPadding ->
+		Column(
+			modifier = modifier
+				.fillMaxSize()
+				.padding(innerPadding)
+				.padding(horizontal = 20.dp)
+				.imePadding(),
+			verticalArrangement = Arrangement.spacedBy(12.dp)
+		) {
+			OutlinedTextField(
+				value = state.query,
+				onValueChange = { onAction(SearchAction.QueryChanged(it)) },
+				modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+				shape = MaterialTheme.shapes.extraLarge,
+				colors = OutlinedTextFieldDefaults.colors(
+					focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+					unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+				),
+				label = { Text("Search your library") },
+				leadingIcon = { Icon(Icons.Default.Search, null) },
+				trailingIcon = {
+					if (state.query.isNotEmpty()) IconButton(onClick = {
+						selectedType = null
+						onAction(SearchAction.QueryChanged(""))
+						focusRequester.requestFocus()
+					}) { Icon(Icons.Default.Close, "Clear search") }
+				},
+				singleLine = true,
+				keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+				keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(); onAction(SearchAction.Retry) }),
+			)
+			Box(
+				modifier = Modifier
+					.weight(1f)
+					.fillMaxWidth()) {
+				when {
+					state.isLoading -> ExpressiveLoading(Modifier.align(Alignment.Center))
+					state.error != null -> ErrorState(state.error) { onAction(SearchAction.Retry) }
+					state.query.isBlank() -> EmptyState("What are you in the mood for?", "Search movies, shows, seasons, and episodes.")
+					state.results.isEmpty() -> EmptyState("No matches yet", "Try a different title or a shorter search.")
+					else -> Column {
+						LazyRow(
 //						contentPadding = PaddingValues(horizontal = 20.dp),
-						horizontalArrangement = Arrangement.spacedBy(8.dp)
-					) {
-						item {
-							FilterChip(
-								selected = activeType == null,
-								onClick = { selectedType = null },
-								label = { Text("All (${state.results.size})") }
-							)
-						}
-						items(
-							items = groups.keys.toList(),
-//							key = { it }
-						) { type ->
-							FilterChip(selected = type == activeType, onClick = {
-								selectedType = type
-							}, label = { Text("${searchKindLabel(kind = type)} (${groups[type].orEmpty().size})") })
-						}
-					}
-					LazyColumn(
-						modifier = Modifier
-							.fillMaxWidth(),
-						verticalArrangement = Arrangement.spacedBy(16.dp)
-					) {
-						groups.filterKeys { activeType == null || it == activeType }.forEach { (type, results) ->
-							stickyHeader(
-//								key = "heading:${type}",
-							) {
-								SectionHeading(
-									title = searchKindLabel(kind = type),
-									detail = "${results.size}"
+							horizontalArrangement = Arrangement.spacedBy(8.dp)
+						) {
+							item {
+								FilterChip(
+									selected = activeType == null,
+									onClick = { selectedType = null },
+									label = { Text("All (${state.results.size})") }
 								)
 							}
-							item(
-//								key = { "items:${type}" },
-							) {
-								SearchResultItem(type, results, onItemClick)
+							items(
+								items = groups.keys.toList(),
+//							key = { it }
+							) { type ->
+								FilterChip(selected = type == activeType, onClick = {
+									selectedType = type
+								}, label = { Text("${searchKindLabel(kind = type)} (${groups[type].orEmpty().size})") })
 							}
 						}
-						item {
-							Spacer(modifier = Modifier.height(bottomSpacing))
+						LazyColumn(
+							modifier = Modifier
+								.fillMaxWidth(),
+							verticalArrangement = Arrangement.spacedBy(16.dp)
+						) {
+							groups.filterKeys { activeType == null || it == activeType }.forEach { (type, results) ->
+								stickyHeader(
+//								key = "heading:${type}",
+								) {
+									SectionHeading(
+										title = searchKindLabel(kind = type),
+										detail = "${results.size}"
+									)
+								}
+								item(
+//								key = { "items:${type}" },
+								) {
+									SearchResultItem(type, results, onItemClick)
+								}
+							}
+							item {
+								Spacer(modifier = Modifier.height(bottomSpacing))
+							}
 						}
 					}
 				}
