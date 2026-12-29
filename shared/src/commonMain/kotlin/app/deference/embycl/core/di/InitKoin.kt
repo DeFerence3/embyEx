@@ -21,6 +21,7 @@ fun initKoin(appDeclaration: KoinAppDeclaration = {}) = startKoin<KoinApp> {
 					)
 				)
 			}
+			.logger(koin.get(named("coil-logger")))
 			.build()
 	}
 }

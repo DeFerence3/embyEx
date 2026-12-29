@@ -20,7 +20,9 @@ import app.deference.embycl.EmbyExApp
 import app.deference.embycl.core.session.Session
 import app.deference.embycl.core.utils.Log
 import app.deference.embycl.theme.EmbympvTheme
+import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.SettingsPreferences
+import app.deference.embycl.ui.core.adaptive.provideDeviceConfiguration
 import app.deference.embycl.ui.core.isAppInDarkTheme
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
@@ -48,7 +50,8 @@ class MainActivity : ComponentActivity() {
 			LaunchedEffect(darkTheme) { enableAppEdgeToEdge() }
 			EmbympvTheme(darkTheme = darkTheme) {
 				CompositionLocalProvider(
-					LocalKeyShortcutManager provides keyShortcutManager
+					LocalKeyShortcutManager provides keyShortcutManager,
+					LocalDeviceConfiguration provides provideDeviceConfiguration()
 				) {
 					val isLoggedIn by Session.isLoggedInState.collectAsState()
 					EmbyExApp(isLoggedIn)

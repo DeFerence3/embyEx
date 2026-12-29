@@ -7,4 +7,7 @@ interface Screen : NavKey {
 	
 	@Composable
 	fun Content()
+
+	val metadata: Map<String, Any>
+        get() = emptyMap()
 }

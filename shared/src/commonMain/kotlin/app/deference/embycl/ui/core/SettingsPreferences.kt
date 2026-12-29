@@ -12,6 +12,7 @@ import app.deference.embycl.ui.player.PlayerSubtitleStyle
 object SettingsPreferences {
 	private const val KEY_BANNERS_HIDDEN = "banners_hidden"
 	private const val KEY_TITLE_BAR_HIDDEN = "title_bar_hidden"
+	private const val KEY_SPOTLIGHT_ENABLED = "spotlight_enabled"
 	private const val KEY_BETA_UPDATES = "beta_updates_enabled"
 	private const val KEY_AUTOPLAY_NEXT = "autoplay_next_episode"
 	private const val KEY_SUBTITLE_SIZE = "subtitle_size_percent"
@@ -42,6 +43,9 @@ object SettingsPreferences {
 
 	/** How text subtitles look in the player; set from its Subtitle style page. */
 	var subtitleStyle: PlayerSubtitleStyle by mutableStateOf(loadSubtitleStyle())
+		private set
+
+	var spotlightEnabled: Boolean by mutableStateOf(load(KEY_SPOTLIGHT_ENABLED))
 		private set
 
 	fun updateSubtitleStyle(value: PlayerSubtitleStyle) {
@@ -77,6 +81,11 @@ object SettingsPreferences {
 	fun setBanner(value: Boolean) {
 		bannerEnabled = value
 		runCatching { Session.preferences.save(KEY_BANNERS_HIDDEN, value) }
+	}
+
+	fun setSpotlight(value: Boolean) {
+		spotlightEnabled = value
+		runCatching { Session.preferences.save(KEY_SPOTLIGHT_ENABLED, value) }
 	}
 
 	fun setTitleBar(value: Boolean) {

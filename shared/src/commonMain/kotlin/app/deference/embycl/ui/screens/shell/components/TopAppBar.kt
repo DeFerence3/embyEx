@@ -3,6 +3,7 @@ package app.deference.embycl.ui.screens.shell.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -16,16 +17,16 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.size
 import app.deference.coreui.keyboard.KeyShortcut
 import app.deference.coreui.keyboard.RegisterShortcuts
-import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
+import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
 import app.deference.embycl.ui.core.focusRing
 import app.deference.embycl.ui.screens.home.HomeState
 import app.deference.embycl.ui.screens.home.components.HomeSourceChip
@@ -75,7 +76,7 @@ fun TopAppBar(
 			} else {
 				Column(verticalArrangement = Arrangement.spacedBy(space = 4.dp)) {
 					title()
-					chip()
+//					chip()
 				}
 			}
 		},
@@ -115,6 +116,6 @@ fun TopAppBar(
 				)
 			}
 		},
-		colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+		colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
 	)
 }

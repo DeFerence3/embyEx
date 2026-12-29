@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,15 +25,16 @@ import app.deference.embycl.getPlatform
 import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.LocalKoasty
 import app.deference.embycl.ui.core.LocalNavigator
+import app.deference.embycl.ui.screens.downloads.DownloadsScreen
 import app.deference.embycl.ui.screens.downloads.components.DownloadSourceDialog
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuDropDown
 import app.deference.embycl.ui.screens.home.components.HomeCardMenuSheet
-import app.deference.embycl.ui.screens.home.components.HomeFilmstrip
 import app.deference.embycl.ui.screens.home.components.HomeFullStateView
 import app.deference.embycl.ui.screens.home.components.HomeLayout
 import app.deference.embycl.ui.screens.home.components.HomeServerPickerDialog
 import app.deference.embycl.ui.screens.home.components.HomeShelf
 import app.deference.embycl.ui.screens.home.components.HomeSkeleton
+import app.deference.embycl.ui.screens.home.components.HomeSourceStatus
 import app.deference.embycl.ui.screens.home.components.HomeSpotlight
 import app.deference.embycl.ui.screens.home.components.HomeStatusCallout
 import app.deference.embycl.ui.screens.home.components.homeMenuEntries
@@ -45,6 +47,8 @@ import app.deference.embycl.ui.screens.home.seeall.HomeSectionScreen
 import app.deference.embycl.ui.screens.library.LibraryScreen
 import app.deference.embycl.ui.screens.openItem
 import app.deference.embycl.ui.screens.player.PlayerScreen
+import app.deference.embycl.ui.screens.shell.EmbyTab
+import app.deference.embycl.ui.screens.shell.components.TopAppBar
 import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.home_notice_action_failed
@@ -156,82 +160,101 @@ fun HomeContent(
 		}
 	}
 
-	PullToRefreshBox(
-		isRefreshing = state.isRefreshing,
-		onRefresh = { onAction(HomeAction.Refresh) },
-		modifier = modifier.fillMaxSize(),
-		enabled = getPlatform().platform != Platforms.JVM
+	var sourceStatusOpen by rememberSaveable { mutableStateOf(false) }
+
+	if (sourceStatusOpen) {
+		HomeSourceStatus(
+			source = state.source,
+			serverName = state.serverLabel(),
+			serverAddress = state.serverAddress,
+			layout = HomeLayout.from(configuration = LocalDeviceConfiguration.current),
+			onRefresh = { onAction(HomeAction.Refresh) },
+			onOpenDownloads = { backStack.goTo(DownloadsScreen) },
+			onSignIn = { backStack.goTo(EmbySignInScreen) },
+			onDismiss = { sourceStatusOpen = false },
+		)
+	}
+
+	Scaffold(
+		topBar = {
+			TopAppBar(
+				currentTab = EmbyTab.Home,
+				homeState = state,
+				onRefresh = { onAction(HomeAction.Refresh) },
+				onSourceClick = { sourceStatusOpen = true },
+			)
+		}
 	) {
-		LazyColumn(modifier = Modifier.fillMaxSize()) {
-			when {
-				state.isLoading -> item(key = "skeleton") { HomeSkeleton(layout = layout) }
-				state.fullState != null -> item(key = "full-state") {
-					HomeFullStateView(
-						state = state.fullState,
-						serverName = state.serverLabel(),
-						isReconnecting = state.isReconnecting,
-						onTryAgain = { onAction(HomeAction.Refresh) },
-						onReconnect = { onAction(HomeAction.Reconnect) },
-						onSignIn = onSignIn,
-					)
-				}
-				content != null -> {
-					item(key = "status") {
-						HomeStatusCallout(
-							source = state.source,
+		PullToRefreshBox(
+			isRefreshing = state.isRefreshing,
+			onRefresh = { onAction(HomeAction.Refresh) },
+			modifier = modifier.fillMaxSize(),
+			enabled = getPlatform().platform != Platforms.JVM
+		) {
+			LazyColumn(modifier = Modifier.fillMaxSize()) {
+				when {
+					state.isLoading -> item(key = "skeleton") { HomeSkeleton(layout = layout) }
+					state.fullState != null -> item(key = "full-state") {
+						HomeFullStateView(
+							state = state.fullState,
 							serverName = state.serverLabel(),
 							isReconnecting = state.isReconnecting,
 							onTryAgain = { onAction(HomeAction.Refresh) },
 							onReconnect = { onAction(HomeAction.Reconnect) },
 							onSignIn = onSignIn,
-							modifier = Modifier.padding(
-								start = layout.gutter,
-								end = layout.gutter,
-								bottom = 16.dp,
-							),
 						)
 					}
-					content.spotlight?.let { spotlight ->
-						item(key = "spotlight") {
-							HomeSpotlight(
-								spotlight = spotlight,
+					content != null -> {
+						item(key = "status") {
+							HomeStatusCallout(
+								source = state.source,
+								serverName = state.serverLabel(),
+								isReconnecting = state.isReconnecting,
+								onTryAgain = { onAction(HomeAction.Refresh) },
+								onReconnect = { onAction(HomeAction.Reconnect) },
+								onSignIn = onSignIn,
+								modifier = Modifier.padding(
+									start = layout.gutter,
+									end = layout.gutter,
+									bottom = 16.dp,
+								),
+							)
+						}
+						content.spotlight?.let { spotlight ->
+							item(key = "spotlight") {
+								HomeSpotlight(
+									spotlight = spotlight,
+									layout = layout,
+									onPlay = onPlay,
+									onOpenDetails = onOpenCard,
+									onOpenMenu = { menuCardId = it.id },
+									menu = { /*anchoredMenu(spotlight.current)*/ },
+									modifier = Modifier
+								)
+							}
+						}
+						items(
+							items = content.sections,
+							key = { it.key },
+						) { section ->
+							val title = section.kind.title()
+							HomeShelf(
+								section = section,
 								layout = layout,
-								onPlay = onPlay,
-								onOpenDetails = onOpenCard,
+								menuCardId = menuCardId,
+								onOpenCard = onOpenCard,
 								onOpenMenu = { menuCardId = it.id },
-								menu = { anchoredMenu(spotlight.current) },
+								onRetry = { onAction(HomeAction.RetrySection(key = section.key)) },
+								cardScale = cardScale,
+								onSeeAll = { onSeeAll(section, title) },
+								menu = anchoredMenu,
+								modifier = Modifier.padding(top = 24.dp),
 							)
 						}
-						item(key = "filmstrip") {
-							HomeFilmstrip(
-								spotlight = spotlight,
-								layout = layout,
-								onSelect = { onAction(HomeAction.SelectSlide(index = it)) },
-								modifier = Modifier.padding(top = 8.dp),
-							)
-						}
-					}
-					items(
-						items = content.sections,
-						key = { it.key },
-					) { section ->
-						val title = section.kind.title()
-						HomeShelf(
-							section = section,
-							layout = layout,
-							menuCardId = menuCardId,
-							onOpenCard = onOpenCard,
-							onOpenMenu = { menuCardId = it.id },
-							onRetry = { onAction(HomeAction.RetrySection(key = section.key)) },
-							cardScale = cardScale,
-							onSeeAll = { onSeeAll(section, title) },
-							menu = anchoredMenu,
-							modifier = Modifier.padding(top = 24.dp),
-						)
 					}
 				}
+				item(key = "bottom-spacing") { Spacer(modifier = Modifier.height(height = bottomSpacing + 24.dp)) }
 			}
-			item(key = "bottom-spacing") { Spacer(modifier = Modifier.height(height = bottomSpacing + 24.dp)) }
 		}
 	}
 

@@ -57,7 +57,6 @@ import app.deference.embycl.ui.screens.search.SearchState
 import app.deference.embycl.ui.screens.search.SearchViewModel
 import app.deference.embycl.ui.screens.settings.home.HomeLayoutSettingsScreen
 import app.deference.embycl.ui.screens.shell.components.EmbyExBottomBar
-import app.deference.embycl.ui.screens.shell.components.TopAppBar
 import app.deference.embycl.ui.screens.signin.EmbySignInScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
@@ -103,12 +102,12 @@ fun ShellContent(
 	Scaffold(
 		contentWindowInsets = WindowInsets.navigationBars,
 		topBar = {
-			TopAppBar(
+			/*TopAppBar(
 				currentTab = tab,
 				homeState = homeState,
 				onRefresh = { onHomeAction(HomeAction.Refresh) },
 				onSourceClick = { sourceStatusOpen = true },
-			)
+			)*/
 		},
 		bottomBar = {
 			EmbyExBottomBar(

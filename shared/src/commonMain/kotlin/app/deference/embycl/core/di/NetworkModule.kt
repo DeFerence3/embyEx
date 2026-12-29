@@ -86,6 +86,7 @@ class NetworkModule {
 	}
 	
 	@Single
+	@Named("coil-logger")
 	fun provideCoilLogger(): Logger = object : Logger {
 		override var minLevel: Logger.Level = Logger.Level.Debug
 		override fun log(tag: String, level: Logger.Level, message: String?, throwable: Throwable?) {

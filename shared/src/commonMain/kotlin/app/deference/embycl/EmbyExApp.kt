@@ -9,13 +9,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.data.repository.download.OfflineReconnection
 import app.deference.embycl.data.repository.plugin.PluginEventListener
+import app.deference.embycl.domain.repository.AccountSession
 import app.deference.embycl.ui.EmbyExNav
 import app.deference.embycl.ui.core.LocalHazeState
 import app.deference.embycl.ui.core.LocalKoasty
-import app.deference.embycl.ui.core.adaptive.ProvideDeviceConfiguration
 import app.deference.embycl.ui.core.nav.Navigator
 import app.deference.embycl.ui.core.network.LocalNetworkPermissionEffect
 import app.deference.embycl.ui.core.update.AppUpdateHost
@@ -34,23 +33,16 @@ import org.koin.compose.koinInject
 
 
 @Composable
-fun EmbyExApp(isLoggedIn: Boolean) {
-    ProvideDeviceConfiguration {
-        EmbyExAppContent(isLoggedIn = isLoggedIn)
-    }
-}
-
-@Composable
-private fun EmbyExAppContent(
+fun EmbyExApp(
     isLoggedIn: Boolean,
-    session: AccountSession = koinInject(),
+    session: AccountSession = koinInject()
 ) {
     val account by session.account.collectAsStateWithLifecycle()
     val localFiles by session.localFiles.collectAsStateWithLifecycle()
-	val navigator = retain(account?.key, localFiles, isLoggedIn) {
-		val startDestination = if (localFiles || account != null || isLoggedIn) ShellScreen else EmbySignInScreen
+    val navigator = retain(account?.key, localFiles, isLoggedIn) {
+        val startDestination = if (localFiles || account != null || isLoggedIn) ShellScreen else EmbySignInScreen
         Navigator(startDestination)
-	}
+    }
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn && navigator.backStack.lastOrNull() == EmbySignInScreen) {
             navigator.backStack.clear()
@@ -59,25 +51,25 @@ private fun EmbyExAppContent(
     }
     ServerReconnectionEffect()
     PluginEventsEffect()
-	val koastManager = LocalKoasty.current
-	val koastyHostConfig = KoastyHostConfig(
+    val koastManager = LocalKoasty.current
+    val koastyHostConfig = KoastyHostConfig(
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         horizontalSwipeEnabled = false
     )
     val hazeState = LocalHazeState.current
-	KoastyProvider(
+    KoastyProvider(
         koastManager = koastManager,
         config = koastyHostConfig,
         modifier = Modifier
             .hazeSource(state = hazeState)
     ){
-		AppUpdateHost()
+        AppUpdateHost()
         PlayerInlayHost {
             EmbyExNav(navigator)
             OfflinePlaybackHost(navigator = navigator)
         }
-	}
+    }
 }
 
 @Composable

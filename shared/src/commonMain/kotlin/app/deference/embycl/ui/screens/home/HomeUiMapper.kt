@@ -35,13 +35,11 @@ internal fun MediaHome.toContentUi(
         !topOn -> null
         inProgress.isNotEmpty() -> spotlightOf(
             kind = HomeSpotlightKind.ContinueWatching,
-            items = inProgress.map { it.toCardUi(inContinueWatching = true) },
-            previous = previous,
+            items = inProgress.map { it.toCardUi(inContinueWatching = true) }
         )
         newest.isNotEmpty() -> spotlightOf(
             kind = HomeSpotlightKind.JustAdded,
-            items = newest.take(JUST_ADDED_LIMIT).map { it.toCardUi(inContinueWatching = false) },
-            previous = previous,
+            items = newest.take(JUST_ADDED_LIMIT).map { it.toCardUi(inContinueWatching = false) }
         )
         else -> null
     }
@@ -82,16 +80,10 @@ internal fun MediaHome.toContentUi(
 private fun spotlightOf(
     kind: HomeSpotlightKind,
     items: List<HomeCardUi>,
-    previous: HomeSpotlightUi?,
 ): HomeSpotlightUi {
-    val keep = previous
-        ?.takeIf { it.kind == kind }
-        ?.let { old -> items.indexOfFirst { it.id == old.current.id } }
-        ?.takeIf { it >= 0 }
     return HomeSpotlightUi(
         kind = kind,
-        items = items,
-        selected = keep ?: 0,
+        items = items
     )
 }
 
@@ -148,7 +140,7 @@ internal fun HomeContentUi.withoutInProgress(itemId: String): HomeContentUi {
     val current = spotlight?.takeIf { it.kind == HomeSpotlightKind.ContinueWatching } ?: return copy(sections = shelves)
     val items = current.items.filterNot { it.id == itemId }
     return copy(
-        spotlight = if (items.isEmpty()) null else current.copy(items = items, selected = current.selected.coerceAtMost(items.lastIndex)),
+        spotlight = if (items.isEmpty()) null else current.copy(items = items),
         sections = shelves,
     )
 }

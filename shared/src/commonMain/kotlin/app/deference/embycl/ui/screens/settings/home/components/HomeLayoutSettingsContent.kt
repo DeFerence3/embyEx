@@ -151,8 +151,9 @@ private fun LayoutList(
     var list by remember{ mutableStateOf(state.rows) }
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         list = list.toMutableList().apply {
-            val fromIndex = (from.index - 5).coerceIn(0,list.size-1)
-            val toIndex = (to.index - 5).coerceIn(0,list.size-1)
+            val itemsBeforeSections = 6
+            val fromIndex = (from.index - itemsBeforeSections).coerceIn(0,list.size-1)
+            val toIndex = (to.index - itemsBeforeSections).coerceIn(0,list.size-1)
             val element = removeAt(fromIndex)
             add(toIndex, element)
             val up = fromIndex > toIndex
@@ -182,21 +183,25 @@ private fun LayoutList(
                 modifier = Modifier.padding(bottom = 20.dp),
             )
         }
+
         item(key = "intro") {
             Column(verticalArrangement = Arrangement.spacedBy(space = 12.dp)) {
                 Text(
                     text = stringResource(resource = Res.string.home_edit_hint),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                SyncLine(sync = state.sync)
+                //SyncLine(sync = state.sync)
             }
+        }
+        item(key = "carousal") {
+            CarouselSettings()
         }
         item(key = "top") {
             SettingsChoiceGroup(
                 title = stringResource(resource = Res.string.home_edit_top),
                 options = listOf(
-                    HomeTop.ContinueWatching to stringResource(resource = Res.string.home_edit_top_continue),
-                    HomeTop.Off to stringResource(resource = Res.string.home_edit_top_off),
+                    HomeTop.ContinueWatching to stringResource(Res.string.home_edit_top_continue),
+                    HomeTop.Off to stringResource(Res.string.home_edit_top_off),
                 ),
                 selected = state.top,
                 onSelect = { onAction(HomeLayoutSettingsAction.SetTop(top = it)) },

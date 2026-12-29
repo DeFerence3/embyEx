@@ -1,7 +1,10 @@
+/*
+ * Copyright (c) 2026 Abhishek Krishnan T R aka Deference. All rights reserved.
+ */
+
 package app.deference.embycl.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.deference.embycl.BuildConfig
 import app.deference.embycl.ui.core.components.DetailTopBar
-import app.deference.embycl.ui.core.components.SignOutConfirmationDialog
 import app.deference.embycl.ui.core.components.ItemPosition
+import app.deference.embycl.ui.core.components.SignOutConfirmationDialog
 import app.deference.embycl.ui.screens.settings.components.SettingsAccountCard
 import app.deference.embycl.ui.screens.settings.components.SettingsCategoryRow
 import app.deference.embycl.ui.screens.settings.components.icon
@@ -74,48 +76,42 @@ internal fun SettingsScreenContent(
         },
         bottomBar = { AppVersion() },
     ) { padding ->
-        Box(
+        LazyColumn(
             modifier = Modifier
+                .widthIn(max = 680.dp)
                 .fillMaxSize()
                 .padding(paddingValues = padding),
-            contentAlignment = Alignment.TopCenter,
+            contentPadding = PaddingValues(all = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(space = 3.dp),
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .widthIn(max = 680.dp)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(all = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(space = 3.dp),
-            ) {
-                item(key = "account") {
-                    SettingsAccountCard(
-                        account = state.account,
-                        onSignOutClick = { confirmSignOut = true },
-                        modifier = Modifier.padding(bottom = 17.dp),
-                    )
-                }
-                itemsIndexed(
-                    items = state.pages,
-                    key = { _, page -> page.name },
-                ) { index, page ->
-                    val summary = page.summary(
-                        state = state,
-                        updateAvailable = updateAvailable,
-                    )
-                    val itemPosition = ItemPosition.of(
-                        index = index,
-                        lastIndex = state.pages.lastIndex,
-                    )
-                    SettingsCategoryRow(
-                        title = stringResource(resource = page.title()),
-                        icon = page.icon(),
-                        selected = selectedPage?.let { it == page },
-                        shape = itemPosition.shape,
-                        onClick = { onPageClick(page) },
-                        summary = summary?.text,
-                        summaryNeedsAttention = summary?.needsAttention == true,
-                    )
-                }
+            item(key = "account") {
+                SettingsAccountCard(
+                    account = state.account,
+                    onSignOutClick = { confirmSignOut = true },
+                    modifier = Modifier.padding(bottom = 17.dp),
+                )
+            }
+            itemsIndexed(
+                items = state.pages,
+                key = { _, page -> page.name },
+            ) { index, page ->
+                val summary = page.summary(
+                    state = state,
+                    updateAvailable = updateAvailable,
+                )
+                val itemPosition = ItemPosition.of(
+                    index = index,
+                    lastIndex = state.pages.lastIndex,
+                )
+                SettingsCategoryRow(
+                    title = stringResource(resource = page.title()),
+                    icon = page.icon(),
+                    selected = selectedPage?.let { it == page },
+                    shape = itemPosition.shape,
+                    onClick = { onPageClick(page) },
+                    summary = summary?.text,
+                    summaryNeedsAttention = summary?.needsAttention == true,
+                )
             }
         }
     }

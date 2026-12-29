@@ -33,4 +33,6 @@ data class SettingsPageScreen(
             SettingsPage.ABOUT -> AboutSettingsRoute(onBack = onBack)
         }
     }
+    override val metadata: Map<String, Any>
+        get() = settingsDetailPane()
 }

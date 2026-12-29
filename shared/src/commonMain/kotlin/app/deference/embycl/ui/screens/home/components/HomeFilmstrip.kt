@@ -74,7 +74,7 @@ internal fun HomeFilmstrip(
 ) {
     if (spotlight.items.size < 2) return
     val listState = rememberLazyListState()
-    val selected = spotlight.selected
+    val selected = 1
     val last = spotlight.items.lastIndex
     LaunchedEffect(selected) {
         val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }

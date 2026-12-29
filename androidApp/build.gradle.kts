@@ -93,9 +93,9 @@ android {
 			)
 		}
 		debug {
-			// Opt-in device checks use a separate sandbox, preserving the normal installation.
-			if (providers.gradleProperty("offlineVerification").orNull == "true") applicationIdSuffix = ".offlinecheck"
 			if (hasReleaseSigning) signingConfig = signingConfigs.getByName("all")
+			applicationIdSuffix = ".dev"
+			resValue(type = "string","app_name", "Dev-EmbyEx")
 		}
 	}
 	compileOptions {
@@ -105,6 +105,7 @@ android {
 	buildFeatures {
 		compose = true
 		buildConfig = true
+		resValues = true
 	}
 }
 

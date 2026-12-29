@@ -11,4 +11,7 @@ data object SettingsScreen : Screen {
 	override fun Content() {
 		SettingsRoute()
 	}
+
+	override val metadata: Map<String, Any>
+		get() = settingsListPane()
 }

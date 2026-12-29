@@ -1,21 +1,27 @@
 package app.deference.embycl.ui.screens.home.components
 
-import androidx.compose.foundation.shape.CircleShape
-import app.deference.embycl.ui.core.focusRing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
@@ -29,15 +35,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.deference.embycl.ui.core.LocalDeviceConfiguration
+import app.deference.embycl.ui.core.adaptive.DeviceConfiguration
+import app.deference.embycl.ui.core.focusRing
 import app.deference.embycl.ui.screens.home.model.HomeCardKind
 import app.deference.embycl.ui.screens.home.model.HomeCardUi
 import app.deference.embycl.ui.screens.home.model.HomeSpotlightKind
@@ -52,7 +67,11 @@ import embyex.shared.generated.resources.home_play
 import embyex.shared.generated.resources.home_play_label
 import embyex.shared.generated.resources.home_resume
 import embyex.shared.generated.resources.home_resume_label
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.absoluteValue
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 internal fun HomeSpotlight(
@@ -62,99 +81,182 @@ internal fun HomeSpotlight(
     onOpenDetails: (HomeCardUi) -> Unit,
     onOpenMenu: (HomeCardUi) -> Unit,
     modifier: Modifier = Modifier,
-    menu: @Composable () -> Unit = {},
+    menu: @Composable () -> Unit
 ) {
-    val card = spotlight.current
+    if (spotlight.items.isEmpty()) return
+
     val background = MaterialTheme.colorScheme.background
-    if (layout == HomeLayout.Phone) {
-        Box(modifier = modifier.fillMaxWidth()) {
-            Box(
+    val deviceConfig = LocalDeviceConfiguration.current
+
+    //we will later configure height for each screen size
+    val height = when(deviceConfig){
+        DeviceConfiguration.MOBILE_PORTRAIT -> 480.dp
+        DeviceConfiguration.MOBILE_LANDSCAPE -> 480.dp
+        DeviceConfiguration.TABLET_PORTRAIT -> 480.dp
+        DeviceConfiguration.TABLET_LANDSCAPE -> 480.dp
+        DeviceConfiguration.DESKTOP -> 480.dp
+    }
+
+    val items = spotlight.items
+    val itemSize = spotlight.items.size
+    val pageCount = Int.MAX_VALUE
+
+    val initialPage = (pageCount / 2) - ((pageCount / 2) % items.size)
+    val state = rememberPagerState(initialPage = initialPage) { pageCount }
+    val isDragged by state.interactionSource.collectIsDraggedAsState()
+    val actualPageIndex = state.settledPage % itemSize
+
+    LaunchedEffect(state.settledPage, isDragged, pageCount) {
+        if (isDragged || pageCount < 2) return@LaunchedEffect
+        delay(5.seconds)
+        state.animateScrollToPage((state.currentPage + 1) % pageCount,animationSpec = tween(durationMillis = 700))
+    }
+    val scope = rememberCoroutineScope()
+    val scrollTo: (Int) -> Unit = {
+        scope.launch {
+            state.animateScrollToPage((it) % pageCount,animationSpec = tween(durationMillis = 700))
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+    ) {
+        Box{
+            HorizontalPager(
+                state = state,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(height = 260.dp),
-            ) {
-                HomeArtwork(
-                    url = card.backdropUrl,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                    .height(height)
+            ) { virtualPage ->
+                val pageIndex = virtualPage % itemSize
+                val card = items[pageIndex]
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(brush = Brush.verticalGradient(0.3f to Color.Transparent, 1f to background)),
-                )
-            }
-            SpotlightInfo(
-                spotlight = spotlight,
-                layout = layout,
-                onPlay = onPlay,
-                onOpenDetails = onOpenDetails,
-                onOpenMenu = onOpenMenu,
-                menu = menu,
-                modifier = Modifier.padding(
-                    top = 216.dp,
-                    start = layout.gutter,
-                    end = layout.gutter,
-                ),
-            )
-        }
-    } else {
-        val minHeight = when (layout) {
-            HomeLayout.Short -> 0.dp
-            HomeLayout.Medium -> 380.dp
-            else -> 400.dp
-        }
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = minHeight),
-        ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize(),
-            ) {
-                // Artwork on the right 60 %; the text column ends inside its fully opaque page-colour band.
-                Box(
-                    modifier = Modifier
-                        .align(alignment = Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .fillMaxWidth(fraction = 0.6f),
+                        .fillMaxWidth()
+                        .carouselReveal(state = state, page = virtualPage),
                 ) {
-                    HomeArtwork(
-                        url = card.backdropUrl,
-                        modifier = Modifier.fillMaxSize(),
-                    )
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(brush = Brush.horizontalGradient(0f to background, 0.28f to background, 0.62f to Color.Transparent))
-                            .background(brush = Brush.verticalGradient(0.6f to Color.Transparent, 1f to background)),
+                            .fillMaxWidth(),
+                    ) {
+                        HomeArtwork(
+                            url = card.backdropUrl,
+                            modifier = Modifier
+                                .fillMaxSize(),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    brush = Brush.verticalGradient(
+                                        0.3f to Color.Transparent,
+                                        0.8f to background
+                                    )
+                                )
+                        )
+                    }
+                    SpotlightInfo(
+                        card = card,
+                        layout = layout,
+                        onPlay = onPlay,
+                        onOpenDetails = onOpenDetails,
+                        onOpenMenu = onOpenMenu,
+                        menu = menu,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp),
+                        position = pageIndex + 1,
+                        count = itemSize,
+                        kind = spotlight.kind
                     )
                 }
             }
-            SpotlightInfo(
-                spotlight = spotlight,
-                layout = layout,
-                onPlay = onPlay,
-                onOpenDetails = onOpenDetails,
-                onOpenMenu = onOpenMenu,
-                menu = menu,
-                modifier = Modifier
-                    .align(alignment = Alignment.BottomStart)
-                    .fillMaxWidth(fraction = if (layout == HomeLayout.Wide) 0.46f else 0.55f)
-                    .padding(
-                        start = layout.gutter,
-                        end = layout.gutter,
-                        top = if (layout == HomeLayout.Short) 16.dp else 40.dp,
-                        bottom = 8.dp,
-                    ),
-            )
+            if(itemSize >= 2)  when(deviceConfig){
+                DeviceConfiguration.MOBILE_PORTRAIT,DeviceConfiguration.TABLET_PORTRAIT -> { }
+                DeviceConfiguration.MOBILE_LANDSCAPE, DeviceConfiguration.TABLET_LANDSCAPE, DeviceConfiguration.DESKTOP -> {
+                    CarouselIndicator(
+                        itemSize = itemSize,
+                        currentIndex = actualPageIndex,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 24.dp, bottom = 18.dp),
+                        onClick = scrollTo
+                    )
+                }
+            }
+        }
+        if(itemSize >= 2) when(deviceConfig){
+            DeviceConfiguration.MOBILE_PORTRAIT,DeviceConfiguration.TABLET_PORTRAIT -> {
+                CarouselIndicator(
+                    itemSize = itemSize,
+                    currentIndex = actualPageIndex,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally),
+                    onClick = scrollTo
+                )
+            }
+            DeviceConfiguration.MOBILE_LANDSCAPE, DeviceConfiguration.TABLET_LANDSCAPE, DeviceConfiguration.DESKTOP -> {
+
+            }
         }
     }
 }
 
 @Composable
+fun CarouselIndicator(
+    itemSize: Int,
+    currentIndex: Int,
+    modifier: Modifier = Modifier,
+    onClick: (Int) -> Unit
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        repeat(itemSize) { index ->
+            val height = 8.dp
+            val width by animateDpAsState(
+                targetValue = if (index == currentIndex) 22.dp else height,
+                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                label = "indicatorWidth"
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = width, height = height)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                    .semantics {
+                        contentDescription = "Page ${index + 1}"
+                    }
+                    .clickable{
+                        onClick(index)
+                    }
+            )
+        }
+    }
+}
+
+internal fun Modifier.carouselReveal(
+    state: PagerState,
+    page: Int,
+): Modifier = this
+    .graphicsLayer {
+        val offset = state.getOffsetDistanceInPages(page).coerceIn(-1f, 1f)
+        translationX = -offset * size.width / 2f
+    }
+    .drawWithContent {
+        val offset = state.getOffsetDistanceInPages(page).absoluteValue.coerceAtMost(1f)
+        val inset = offset * size.width / 2f
+        clipRect(left = inset, right = size.width - inset) {
+            this@drawWithContent.drawContent()
+        }
+    }
+
+@Composable
 private fun SpotlightInfo(
-    spotlight: HomeSpotlightUi,
+    position: Int,
+    count: Int,
+    kind: HomeSpotlightKind,
+    card: HomeCardUi,
     layout: HomeLayout,
     onPlay: (HomeCardUi) -> Unit,
     onOpenDetails: (HomeCardUi) -> Unit,
@@ -162,9 +264,9 @@ private fun SpotlightInfo(
     menu: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val card = spotlight.current
     val resume = card.kind == HomeCardKind.Resume
-    val playText = stringResource(resource = if (resume) Res.string.home_resume else Res.string.home_play)
+    val playText =
+        stringResource(resource = if (resume) Res.string.home_resume else Res.string.home_play)
     val playLabel = stringResource(
         resource = if (resume) Res.string.home_resume_label else Res.string.home_play_label,
         card.accessibilityLabel(),
@@ -178,7 +280,11 @@ private fun SpotlightInfo(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(space = if (big) 12.dp else 8.dp),
     ) {
-        SpotlightKicker(spotlight = spotlight)
+        SpotlightKicker(
+            position = position,
+            count = count,
+            kind = kind
+        )
         Text(
             text = card.title,
             style = if (big) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium,
@@ -200,7 +306,7 @@ private fun SpotlightInfo(
             )
         }
         val timeLeft = card.timeLeft()
-        val progress = card.progress
+        val progress = card.progress?.coerceIn(0f, 1f)
         if (progress != null || timeLeft != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -268,10 +374,8 @@ private fun SpotlightInfo(
 }
 
 @Composable
-private fun SpotlightKicker(spotlight: HomeSpotlightUi) {
-    val count = spotlight.items.size
-    val position = spotlight.selected + 1
-    val text = when (spotlight.kind) {
+private fun SpotlightKicker(position: Int, count: Int, kind: HomeSpotlightKind) {
+    val text = when (kind) {
         HomeSpotlightKind.ContinueWatching -> if (count == 1) {
             stringResource(resource = Res.string.home_kicker_continue_single)
         } else {
@@ -301,7 +405,7 @@ private fun SpotlightKicker(spotlight: HomeSpotlightUi) {
             horizontalArrangement = Arrangement.spacedBy(space = 4.dp),
         ) {
             Icon(
-                imageVector = if (spotlight.kind == HomeSpotlightKind.JustAdded) Icons.Filled.NewReleases else Icons.Filled.History,
+                imageVector = if (kind == HomeSpotlightKind.JustAdded) Icons.Filled.NewReleases else Icons.Filled.History,
                 contentDescription = null,
                 modifier = Modifier.size(size = 18.dp),
             )

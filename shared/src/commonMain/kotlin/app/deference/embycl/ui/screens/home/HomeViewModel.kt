@@ -15,15 +15,16 @@ import app.deference.embycl.domain.repository.HomeLayoutRepository
 import app.deference.embycl.domain.repository.MediaRepository
 import app.deference.embycl.domain.repository.ServerFinderRepo
 import app.deference.embycl.domain.repository.ServerReconnector
+import app.deference.embycl.ui.core.asState
 import app.deference.embycl.ui.screens.downloads.DownloadChoice
 import app.deference.embycl.ui.screens.home.model.HomeFullState
 import app.deference.embycl.ui.screens.home.model.HomeNotice
 import app.deference.embycl.ui.screens.home.model.HomeSourceUi
+import com.deference.utils.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
@@ -46,7 +47,9 @@ class HomeViewModel(
 			serverAddress = if (session.browsingLocalFiles) "" else session.address(),
 		),
 	)
-	val state: StateFlow<HomeState> = _state.asStateFlow()
+	val state: StateFlow<HomeState> = _state.asState{
+			loadHomeDatas()
+		}
 	private var layout: HomeLayoutPrefs? = null
 	private var home: MediaHome? = null
 	private var loadJob: Job? = null
@@ -76,14 +79,21 @@ class HomeViewModel(
 			is HomeAction.SelectServer -> selectServer(server = action.server)
 			HomeAction.DismissServerChoices -> _state.update { it.copy(availableServers = emptyList()) }
 			HomeAction.AcknowledgeServerMismatch -> acknowledgeServerMismatch()
-			is HomeAction.SelectSlide -> _state.update { current ->
-				val content = current.content ?: return@update current
-				val spotlight = content.spotlight ?: return@update current
-				current.copy(
-					content = content.copy(
-						spotlight = spotlight.copy(selected = action.index.coerceIn(0, spotlight.items.lastIndex)),
-					),
-				)
+			is HomeAction.SelectSlide -> {
+				/*_state.update { current ->
+					val content = current.content ?: return@update current
+					val spotlight = content.spotlight ?: return@update current
+					current.copy(
+						content = content.copy(
+							spotlight = spotlight.copy(
+								selected = action.index.coerceIn(
+									0,
+									spotlight.items.lastIndex
+								)
+							),
+						),
+					)
+				}*/
 			}
 			is HomeAction.RetrySection -> retrySection(key = action.key)
 			is HomeAction.ToggleWatched -> {
@@ -128,6 +138,11 @@ class HomeViewModel(
 		} else {
 			_state.update { current -> current.remapped(home = loaded, layout = next) }
 		}
+	}
+
+	private suspend fun loadHomeDatas(){
+		val mediaItem = repository.libraries()
+		Log.i("HomeViewModel"){ "MediaItems---> $mediaItem" }
 	}
 
 	private fun HomeState.remapped(

@@ -42,7 +42,9 @@ import app.deference.embycl.data.preference.createDataStore
 import app.deference.embycl.data.repository.download.DesktopDownloadRuntime
 import app.deference.embycl.theme.EmbympvTheme
 import app.deference.embycl.ui.core.ExitConfirmationDialog
+import app.deference.embycl.ui.core.LocalDeviceConfiguration
 import app.deference.embycl.ui.core.SettingsPreferences
+import app.deference.embycl.ui.core.adaptive.provideDeviceConfiguration
 import app.deference.embycl.ui.core.isAppInDarkTheme
 import embyex.shared.generated.resources.Res
 import embyex.shared.generated.resources.app_name
@@ -162,42 +164,35 @@ fun main(args: Array<String>) {
 							onPreviewKeyEvent = onPreviewKeyEvent,
 							icon = painterResource(Res.drawable.embyex_logo),
 						) {
-							if (isLogoutRequested) {
-								ExitConfirmationDialog(
-									onConfirm = {
-										applicationScope.launch {
-											downloads.close()
-											exitApplication()
-										}
-									},
-									onDismiss = { isLogoutRequested = false },
-								)
-							}
-							val isLoggedIn by Session.isLoggedInState.collectAsState()
-							Column(
-								modifier = Modifier
-									.fillMaxSize()
-									.background(MaterialTheme.colorScheme.surface),
-							) {
-								if (titleBarEnabled && mainWindowState.placement != WindowPlacement.Fullscreen) {
-									EmbyExTitleBar(
-										modifier = Modifier
-											.fillMaxWidth(),
-										state = mainWindowState,
-										onCloseRequest = { isLogoutRequested = true },
+							CompositionLocalProvider(LocalDeviceConfiguration provides provideDeviceConfiguration()){
+								if (isLogoutRequested) {
+									ExitConfirmationDialog(
+										onConfirm = {
+											applicationScope.launch {
+												downloads.close()
+												exitApplication()
+											}
+										},
+										onDismiss = { isLogoutRequested = false },
 									)
 								}
-								EmbyExApp(isLoggedIn)
+								val isLoggedIn by Session.isLoggedInState.collectAsState()
+								Column(
+									modifier = Modifier
+										.fillMaxSize()
+										.background(MaterialTheme.colorScheme.surface),
+								) {
+									if (titleBarEnabled && mainWindowState.placement != WindowPlacement.Fullscreen) {
+										EmbyExTitleBar(
+											modifier = Modifier
+												.fillMaxWidth(),
+											state = mainWindowState,
+											onCloseRequest = { isLogoutRequested = true },
+										)
+									}
+									EmbyExApp(isLoggedIn)
+								}
 							}
-							/*Column(
-								modifier = Modifier
-									.fillMaxSize()
-									.background(color = MaterialTheme.colorScheme.background),
-							) {
-								// Hidden in fullscreen, e.g. while the player is fullscreen.
-
-
-							}*/
 						}
 					}
 				}
