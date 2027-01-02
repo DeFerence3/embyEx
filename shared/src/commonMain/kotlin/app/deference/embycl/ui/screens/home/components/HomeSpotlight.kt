@@ -106,8 +106,8 @@ internal fun HomeSpotlight(
     val isDragged by state.interactionSource.collectIsDraggedAsState()
     val actualPageIndex = state.settledPage % itemSize
 
-    LaunchedEffect(state.settledPage, isDragged, pageCount) {
-        if (isDragged || pageCount < 2) return@LaunchedEffect
+    LaunchedEffect(state.settledPage, isDragged, itemSize) {
+        if (isDragged || itemSize < 2) return@LaunchedEffect
         delay(5.seconds)
         state.animateScrollToPage((state.currentPage + 1) % pageCount,animationSpec = tween(durationMillis = 700))
     }
