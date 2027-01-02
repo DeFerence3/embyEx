@@ -20,7 +20,6 @@ import app.deference.embycl.ui.screens.downloads.DownloadChoice
 import app.deference.embycl.ui.screens.home.model.HomeFullState
 import app.deference.embycl.ui.screens.home.model.HomeNotice
 import app.deference.embycl.ui.screens.home.model.HomeSourceUi
-import com.deference.utils.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,7 +141,6 @@ class HomeViewModel(
 
 	private suspend fun loadHomeDatas(){
 		val mediaItem = repository.libraries()
-		Log.i("HomeViewModel"){ "MediaItems---> $mediaItem" }
 	}
 
 	private fun HomeState.remapped(
